@@ -8,6 +8,7 @@ export const PPU = 32;            // Kunstpixel pro Welteinheit in der Bauansich
 export const GROUND_ID = 1;
 export const SPRITE_ID = 1000;    // Sprites bringen ihre Kontur selbst mit
 export const TEXELS = 32;
+export const ON_GROUND = -2;      // Boden wird vor allem anderen gezeichnet, damit Zeichen auf ihm nie halb verschwinden
 const FIRST_ID = 3;
 let nextId = FIRST_ID;
 

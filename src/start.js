@@ -24,8 +24,10 @@ import { GRID, setLightSteps } from './technik/look.js';
 import { createPipeline } from './technik/pipeline.js';
 import { createTempoWatch } from './technik/tempo.js';
 
-const ORTE = { tal: 'Tal', werkstatt: 'Werkstatt' }, HOURS_PER_SECOND = .4, FILM = GRID.w / GRID.h, TALL = .7;
+const ORTE = { tal: 'Tal', werkstatt: 'Werkstatt' }, HOURS_PER_SECOND = .03, FILM = GRID.w / GRID.h, TALL = .8, SHAPES = { film: [.72, 2.4], spiel: [.45, 2.4] };
 const $ = (id) => document.getElementById(id), params = new URLSearchParams(location.search), stage = document.querySelector('.stage'), cell = document.querySelector('.platz');
+// Nachts und mittags vergeht die Zeit schneller als in den schönen Stunden mit tiefer Sonne.
+const hoursIn = (dt, stunde) => dt * HOURS_PER_SECOND * (stunde > 19.5 || stunde < 5 || (stunde > 9 && stunde < 15) ? 2 : 1);
 
 // Aus der Adresse: ?stunde=17&ecken=aus. Solche Testwerte werden erst gespeichert, wenn man im Studio etwas ändert.
 function applyLink(settings) {
@@ -46,12 +48,12 @@ const devMode = {
 
 async function start() {
   $('note').textContent = text('loading');
-  const pipeline = await createPipeline($('world')), settings = loadSettings(pipeline.isWebGPU), view = { ablauf: false };
+  const pipeline = await createPipeline($('world')), settings = loadSettings(pipeline.isWebGPU);
   applyLink(settings);
   if (params.has('qualitaet')) setQuality(settings, settings.qualitaet, pipeline.isWebGPU);
-  const workshop = createWorkshop(), game = await createBridgeGame({ pipeline, stage, settings, params, workshop });
+  const workshop = createWorkshop(settings), game = await createBridgeGame({ pipeline, stage, settings, params, workshop });
   const story = createStory({ stage, canvas: $('film'), status: $('erzaehlt'), pipeline, game, settings, places: { wald: createForest(settings), werkstatt: workshop }, onChange: () => showBars() });
-  let route = readRoute(), figures = null, figureEnd = null, gridWidth = GRID.w;
+  let route = readRoute(), figures = null, figureEnd = null, grid = { w: GRID.w, h: GRID.h };
   const number = (key) => (params.has(key) ? { [key]: +params.get(key) } : {});
   const lookAround = createLookAround($('world'), () => route.area === 'landschaft' && game.ort === 'tal', { ...number('turn'), ...number('tilt'), ...number('distance') });
 
@@ -69,12 +71,14 @@ async function start() {
   function fitGrid() {
     const { width, height } = cell.getBoundingClientRect();
     if (!width || !height || route.area === 'figur') return;
-    const looking = route.area === 'landschaft' && game.ort === 'tal', building = route.area === 'spiel' && !story.active && !show.open && game.building;
-    const wide = looking ? width / height : building ? THREE.MathUtils.clamp(width / height, TALL, FILM) : FILM, w = Math.round(GRID.h * wide / 2) * 2, aspect = w / GRID.h;
+    const looking = route.area === 'landschaft' && game.ort === 'tal', building = route.area === 'spiel' && !story.active && game.building;
+    const wide = show.open ? FILM : looking ? width / height : THREE.MathUtils.clamp(width / height, ...SHAPES[building ? 'spiel' : 'film']);
+    const h = building ? Math.round(GRID.h * Math.max(1, TALL / wide) / 2) * 2 : GRID.h, w = Math.round(h * wide / 2) * 2, aspect = w / h;
     stage.style.setProperty('--form', aspect);
-    if (w !== gridWidth) pipeline.setGrid({ w: gridWidth = w, h: GRID.h });
+    if (w !== grid.w || h !== grid.h) pipeline.setGrid(grid = { w, h });
     if (looking) { lookAround.setAspect(aspect); return; }
-    setAspect(aspect);
+    setAspect(aspect, h);
+    story.setAspect(aspect);
     setPlanSize(aspect, Math.min(height, width / aspect));
     $('overlay').setAttribute('viewBox', `0 0 ${900 * aspect} 900`);
     $('app').classList.toggle('kleines-bild', stage.clientWidth < SMALL);
@@ -91,7 +95,7 @@ async function start() {
   }
 
   const stats = createStats($('messwerte'), pipeline);
-  const controls = buildControls({ world: $('welt'), effects: $('effekte') }, { settings, view, orte: ORTE, place: { get: () => game.ort, set: (ort) => { game.ort = ort; } }, onChange: () => { apply(); saveSettings(settings); } });
+  const controls = buildControls({ world: $('welt'), effects: $('effekte') }, { settings, orte: ORTE, place: { get: () => game.ort, set: (ort) => { game.ort = ort; } }, onChange: () => { apply(); saveSettings(settings); } });
   buildStoryPanel($('geschichte'), STEPS.map(({ id }) => id), (id) => { show.open = false; lab.refresh(); story.play(id); });
   // Die Baumschau entsteht erst, wenn man sie öffnet.
   let gallery = null;
@@ -106,26 +110,24 @@ async function start() {
       if (reset) game.reset(); else game.home();
       if (next) { show.open = false; lab.refresh(); story.play(next); }
     },
-    getValue: (key) => settings[key],
+    getValue: (key) => (key === 'stunde' && settings.zeitlauf ? 'lauf' : settings[key]),
     setValue(key, value) {
       if (key === 'qualitaet') { setQuality(settings, value, pipeline.isWebGPU); tempo.restart(); }
-      else if (key === 'stunde') settings.stunde = +value;
+      else if (key === 'stunde') Object.assign(settings, value === 'lauf' ? { zeitlauf: true } : { zeitlauf: false, stunde: +value });
       else Object.assign(settings, { wetter: value }, Object.fromEntries(REGLER.map((name) => [name, WETTER[value][name]])));
       changed();
     },
   });
   function drawTrees(dt) { gallery ??= createTreeShow({ pipeline, settings }); Object.assign(gallery.state, show.state); gallery.draw(dt); }
 
-  // Die Leiste unter dem Bild gehört entweder dem Titel, dem Film oder dem Bauen.
+  // Die wenigen Knöpfe im Bild gehören entweder dem Titel, dem Film oder dem Bauen.
   function showBars() {
     const playing = route.area === 'spiel' && !show.open, telling = playing && story.active;
     tempo.restart();
-    $('spielleiste').hidden = $('note').hidden = !playing || story.active;
+    $('spielleiste').hidden = $('hauptleiste').hidden = $('note').hidden = !playing || story.active;
     $('erzaehlt').hidden = !telling;
     $('titelleiste').hidden = !telling || story.step !== 'titel';
-    $('filmleiste').hidden = !telling || story.step === 'titel';
-    $('skip').disabled = !story.isFilm;
-    $('kapitelnav').hidden = !playing || (telling && story.step === 'titel');
+    $('filmleiste').hidden = !telling || !story.isFilm;
     menu.refresh();
     fitGrid();
     for (const button of document.querySelectorAll('[data-stimme]')) button.setAttribute('aria-pressed', (button.dataset.stimme === 'an') === story.voiceOn);
@@ -184,7 +186,7 @@ async function start() {
     pipeline.renderer.info.reset();
     if (onFigure) figures?.draw(now);
     else {
-      if (view.ablauf) { settings.stunde = (settings.stunde + dt * HOURS_PER_SECOND) % 24; controls.refresh(); }
+      if (settings.zeitlauf && game.ort === 'tal' && !story.active) { settings.stunde = (settings.stunde + hoursIn(dt, settings.stunde)) % 24; if (route.studio) controls.refresh(); }
       if (route.area === 'spiel' && show.open) drawTrees(dt);
       else if (route.area === 'spiel' && story.active) story.draw(dt, now / 1000);
       else game.draw(dt, now / 1000, route.area === 'landschaft' && game.ort === 'tal' ? lookAround.place(game.position) : null);

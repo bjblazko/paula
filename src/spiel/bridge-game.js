@@ -1,7 +1,7 @@
-// Das Spiel im Tal: Brücke bauen, losgehen, einstürzen, drüben ankommen. Die zweite Baustelle, die Kugelbahn, steht in marble-game.js.
+// Das Spiel im Tal: Brücke bauen, hinübergehen, einstürzen, drüben ankommen. Die zweite Baustelle, die Kugelbahn, steht in marble-game.js.
 import * as THREE from 'three/webgpu';
 import { createBlueprint } from './blueprint.js';
-import { driveCamera, filmCamera, fitIsoCamera, isoCamera, placeDriveCamera, placeIsoCamera } from '../technik/cameras.js';
+import { driveCamera, filmCamera, fitIsoCamera, isoCamera, isoRows, placeDriveCamera, placeIsoCamera } from '../technik/cameras.js';
 import { createCast } from './cast.js';
 import { createFollower } from '../bewegung/follower.js';
 import { createGaze } from './gaze.js';
@@ -12,16 +12,18 @@ import { newState, rideTerrain, stopAtWalls, stroll } from '../bewegung/journey.
 import { readSavegame, writeSavegame } from '../kern/savegame.js';
 import { EXAMPLE as TRACK_EXAMPLE } from '../kern/track.js';
 import { EXAMPLE, HALF_SPAN, PLAIN_DECK, WEIGHT } from '../kern/truss.js';
+import { BRIDGE_WIDTH } from '../orte/bridge.js';
 import { createValley } from '../orte/valley.js';
 import { currentLanguage, setLanguage, text, translatePage } from './texts.js';
 
 const $ = (id) => document.getElementById(id);
 const SAVE = 'paula-spielstand';
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const KEYS = { ArrowUp: 'gas', KeyW: 'gas', ArrowDown: 'back', KeyS: 'back', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right' };
+const KEYS = { ArrowUp: 'gas', KeyW: 'gas', ArrowDown: 'back', KeyS: 'back', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ShiftLeft: 'run', ShiftRight: 'run' };
 const BUILD_VIEW = new THREE.Vector3(0, .6, 0), TRACK_ZOOM = 1.5;
-const NODE_GAP = 34, FINGER_GAP = 32; // Punktabstand im Spielraster, gewünschter Abstand auf dem Schirm
-const WALK = 2.8, RUN = 6.4, STROLL = 4, SUNK = -1.8;
+const NODE_GAP = 34, FINGER_GAP = 30; // Punktabstand im Spielraster, gewünschter Abstand auf dem Schirm
+const WALK = 3.4, RUN = 6.4, STROLL = 4, SUNK = -1.8, TWICE = 350; // zweimal antippen in so vielen Millisekunden: Paula rennt
+const OTHER_SIDE = { x: HALF_SPAN + 3.2, z: 0 };
 const startState = () => newState(-7.6, .4, Math.PI / 2), PIP_START = { x: -10.2, z: -.4, yaw: Math.PI / 2 };
 
 const stored = () => { try { return readSavegame(localStorage.getItem(SAVE)); } catch { return null; } };
@@ -30,16 +32,16 @@ export async function createBridgeGame({ pipeline, stage, settings, params, work
   // Eine Brücke aus einem Testaufruf mit ?bau= soll den echten Spielstand nicht überschreiben.
   const store = () => { if (!params.has('bau')) try { localStorage.setItem(SAVE, saveText()); } catch { /* privater Modus: ohne Speichern weiterspielen */ } };
   const saveText = () => writeSavegame({ bruecke: game.design, kugelbahn: marble.plan }), saved = stored();
-  const game = { phase: 'bauen', autopilot: false, history: [], zoom: 1, scare: 0, calm: 0, wet: false, design: params.get('bau') === 'beispiel' ? EXAMPLE : saved?.bruecke ?? PLAIN_DECK, state: startState(), view: BUILD_VIEW.clone() };
+  const game = { phase: 'bauen', history: [], zoom: 1, scare: 0, calm: 0, wet: false, design: params.get('bau') === 'beispiel' ? EXAMPLE : saved?.bruecke ?? PLAIN_DECK, state: startState(), view: BUILD_VIEW.clone() };
   const shopState = newState(-.6, 1.6, .2), ghost = new THREE.Object3D();
   const held = new Set(), options = { ort: params.get('ort') === 'werkstatt' ? 'werkstatt' : 'tal', kamera: params.get('kamera') === 'fahrt' ? 'fahrt' : 'bau', kraefte: 'an', baustelle: params.get('baustelle') === 'kugelbahn' ? 'kugelbahn' : 'bruecke', sprache: currentLanguage() };
   const cast = await createCast(), { paula, robot } = cast, pip = createFollower(), valley = createValley(settings), gaze = createGaze(stage);
   const walker = createWalker(), marker = createWalkMarker(calm), ray = new THREE.Raycaster(), pointer = new THREE.Vector2();
-  let active = true, steering = false;
+  let active = true, steering = false, running = false, tapped = -Infinity;
 
   // Auf hohen, schmalen Bildern rückt die Kamera nach links, auf kleinen, vergrößerten nach oben, damit Paula ganz zu sehen ist.
-  const NARROW = new THREE.Vector3(-1.2, .6, 0), CLOSE = new THREE.Vector3(-.3, 1.1, 0), buildView = () => (stage.clientWidth < stage.clientHeight * 1.3 ? NARROW : zoomGoal() > 1.2 ? CLOSE : BUILD_VIEW);
-  const zoomGoal = () => (onTrack() ? TRACK_ZOOM : THREE.MathUtils.clamp(FINGER_GAP * 540 / NODE_GAP / (stage.clientHeight || 540), 1, 1.5));
+  const NARROW = new THREE.Vector3(-.95, .6, 0), CLOSE = new THREE.Vector3(-.3, 1.1, 0), buildView = () => (stage.clientWidth < stage.clientHeight * 1.3 ? NARROW : zoomGoal() > 1.2 ? CLOSE : BUILD_VIEW);
+  const zoomGoal = () => (onTrack() ? TRACK_ZOOM : THREE.MathUtils.clamp(FINGER_GAP * isoRows() / NODE_GAP / (stage.clientHeight || 540), 1, 1.5));
   const onTrack = () => options.ort === 'tal' && options.baustelle === 'kugelbahn';
   const isBuilding = () => active && options.ort === 'tal' && !onTrack() && game.phase === 'bauen';
   const marble = createMarbleGame({
@@ -56,14 +58,24 @@ export async function createBridgeGame({ pipeline, stage, settings, params, work
       button.disabled = indoors && option !== 'sprache';
     }
     marble.object.visible = track; // ein Versuchsaufbau, den nur das Studio zeigt
-    $('kamerawahl').hidden = track; // an der Kugelbahn ohne Wirkung
     translatePage();
-    $('go').textContent = text(track ? 'dropBall' : building ? 'drive' : 'rebuild');
-    $('go').disabled = indoors;
-    $('undo').disabled = indoors || !building || !(track ? marble.canUndo : game.history.length);
-    $('example').disabled = indoors || !building;
-    $('note').textContent = text(indoors ? 'werkstatt' : track ? marble.note : game.phase);
+    // Nur was gerade geht, ist auch zu sehen.
+    $('go').textContent = text(track ? 'dropBall' : 'rebuild');
+    $('go').hidden = indoors || (building && !track);
+    $('undo').hidden = indoors || !building || !(track ? marble.canUndo : game.history.length);
+    $('example').hidden = indoors || !building;
+    showNote(text(indoors ? 'werkstatt' : track ? marble.note : game.phase === 'bauen' && game.design.length > PLAIN_DECK.length ? 'fertig' : game.phase));
     stage.classList.toggle('building', (isBuilding() && options.kamera === 'bau') || (active && track));
+  }
+
+  // Der Hinweis verblasst nach einer Weile (style.css). Ein neuer Text oder again holt ihn zurück.
+  function showNote(words, again = false) {
+    const note = $('note');
+    if (note.textContent === words && !again) return;
+    note.textContent = words;
+    note.style.animation = 'none';
+    note.getBoundingClientRect(); // erst dadurch beginnt die Animation von vorn
+    note.style.animation = '';
   }
 
   function setDesign(design) {
@@ -84,44 +96,44 @@ export async function createBridgeGame({ pipeline, stage, settings, params, work
 
   function setPhase(phase) {
     game.phase = phase;
-    if (phase !== 'fahrt') game.autopilot = false;
     refresh();
   }
 
-  function startRide() {
+  // Sobald jemand die Brücke betritt, muss sie tragen.
+  const onDeck = ({ x, z }) => Math.abs(x) < HALF_SPAN && Math.abs(z) < BRIDGE_WIDTH / 2 + .2;
+  function startCrossing() {
     valley.bridge.release();
     setPhase('fahrt');
-    game.autopilot = true;
   }
 
-  // Antippen: Paula läuft dorthin. Gedrückt halten führt sie weiter. In der Bauansicht gehört das Tippen dem Bauplan.
-  const canWalk = () => active && !onTrack() && (options.ort === 'werkstatt' || (game.phase !== 'platsch' && !(isBuilding() && options.kamera === 'bau')));
+  // Antippen: Paula geht dorthin, zweimal antippen: sie rennt. Gedrückt halten führt sie weiter. Punkte und Balken gehören dem Bauplan.
+  const canWalk = () => active && !onTrack() && (options.ort === 'werkstatt' || game.phase !== 'platsch');
   function walkTo({ clientX, clientY }) {
     const box = stage.getBoundingClientRect(), indoors = options.ort === 'werkstatt', camera = indoors ? filmCamera : options.kamera === 'fahrt' ? driveCamera : isoCamera;
     ray.setFromCamera(pointer.set((clientX - box.left) / box.width * 2 - 1, 1 - (clientY - box.top) / box.height * 2), camera);
     const spot = groundPoint(ray.ray, indoors ? () => 0 : valley.groundAt);
     if (!spot) return;
     if (indoors) { const goal = new THREE.Vector3(spot.x, 0, spot.z); workshop.keepInside(goal); walker.go([goal]); return; }
-    if (game.phase === 'bauen') startRide();
-    game.autopilot = false;
     walker.go(planRoute(game.state.position, spot));
   }
   function bindWalking() {
     stage.addEventListener('pointerdown', (event) => {
-      if (event.button || !canWalk()) return;
+      if (event.button || !canWalk() || blueprint.busy) return;
+      running = event.timeStamp - tapped < TWICE;
+      tapped = event.timeStamp;
       steering = true;
       stage.setPointerCapture(event.pointerId);
       walkTo(event);
     });
     stage.addEventListener('pointermove', (event) => {
       if (steering && canWalk()) walkTo(event);
-      if (active) stage.style.cursor = canWalk() ? 'pointer' : '';
+      if (active) stage.style.cursor = canWalk() && !blueprint.covers(event) ? 'pointer' : '';
     });
     for (const type of ['pointerup', 'pointercancel']) stage.addEventListener(type, () => { steering = false; });
   }
   // Tasten haben Vorrang vor dem angetippten Ziel.
-  function move(state, dt, speed, around) {
-    const keys = readKeys();
+  function move(state, dt, around) {
+    const keys = readKeys(), speed = held.has('run') || (walker.goal && running) ? RUN : WALK;
     if (keys.gas || keys.turn) walker.stop();
     if (walker.goal) walker.step(state, dt, speed, around); else stroll(state, keys, dt, speed);
   }
@@ -154,7 +166,7 @@ export async function createBridgeGame({ pipeline, stage, settings, params, work
       setPhase('geschafft');
     }
   }
-  const press = { go: () => (onTrack() ? marble.drop() : game.phase === 'bauen' ? startRide() : rebuild()), undo: () => (onTrack() ? marble.undo() : undo()), example: () => (onTrack() ? marble.example() : setDesign(EXAMPLE)) };
+  const press = { go: () => (onTrack() ? marble.drop() : rebuild()), undo: () => (onTrack() ? marble.undo() : undo()), example: () => (onTrack() ? marble.example() : setDesign(EXAMPLE)) };
 
   function bindControls() {
     document.addEventListener('click', ({ target }) => {
@@ -170,8 +182,6 @@ export async function createBridgeGame({ pipeline, stage, settings, params, work
       if (KEYS[event.code]) {
         if (!event.repeat) held.add(KEYS[event.code]);
         event.preventDefault();
-        if (isBuilding()) startRide();
-        game.autopilot = false;
       }
       if (event.code === 'KeyC' && !event.repeat && options.ort === 'tal' && !onTrack()) {
         options.kamera = options.kamera === 'bau' ? 'fahrt' : 'bau';
@@ -189,15 +199,14 @@ export async function createBridgeGame({ pipeline, stage, settings, params, work
     for (const [body, object] of [[state, ghost], [pip.state, robot.object]]) if (rideTerrain(body, object, valley.groundAt)) valley.bridge.splash(body.position.x, body.position.z);
   }
   function moveBoth(dt) {
-    const { state } = game, before = state.position.clone(), waiting = state.position.x > HALF_SPAN + 3.4; // drüben wartet sie auf Pip
-    if (game.phase === 'bauen' || game.phase === 'platsch') stroll(state, { gas: 0, turn: 0 }, dt, 0);
-    else if (game.autopilot) stroll(state, { gas: waiting ? 0 : 1, turn: 0 }, dt, WALK);
-    else move(state, dt, RUN, true);
+    const { state } = game, before = state.position.clone();
+    if (!active || game.phase === 'platsch') stroll(state, { gas: 0, turn: 0 }, dt, 0); else move(state, dt, true);
     stopAtWalls(state, before, valley.groundAt);
-    settle(dt, game.phase === 'fahrt' || game.phase === 'geschafft');
-    if (game.phase === 'bauen' || game.phase === 'platsch') return;
+    settle(dt, game.phase !== 'platsch');
+    if (game.phase === 'platsch') return;
+    if (game.phase === 'bauen' && (onDeck(state.position) || onDeck(pip.state.position))) startCrossing();
     if (state.position.y < SUNK || pip.state.position.y < SUNK) { walker.stop(); game.calm = 0; game.wet = state.position.y < SUNK; setPhase('platsch'); }
-    else if (game.phase === 'fahrt' && Math.min(state.position.x, pip.state.position.x + 1.6) > HALF_SPAN + 2) setPhase('geschafft');
+    else if (game.phase === 'fahrt' && Math.min(state.position.x, pip.state.position.x + 2.6) > HALF_SPAN + .7) setPhase('geschafft');
   }
 
   // Was Paula gerade tut und empfindet, folgt aus dem Verlauf des Versuchs.
@@ -263,11 +272,14 @@ export async function createBridgeGame({ pipeline, stage, settings, params, work
   function drawValley(dt, time, camera) {
     moveBoth(dt);
     const snapped = valley.bridge.update(dt, loadsOnBridge()), own = aimCamera(dt), used = camera ?? own;
-    marker.show(valley.scene, camera ? null : walker.goal, walker.goal ? valley.groundAt(walker.goal.x, walker.goal.z) : 0, time);
+    // Steht mehr als die nackte Fahrbahn, winkt drüben das Ziel.
+    const invited = isBuilding() && game.design.length > PLAIN_DECK.length ? OTHER_SIDE : null, goal = walker.goal ?? invited;
+    marker.show(valley.scene, camera ? null : goal, valley.groundAt, time, Boolean(goal && onDeck(goal)) && valley.bridge.object);
     showValley(dt, time, used, game.state, moodOf(snapped, dt), lookOf(used));
     if (camera) blueprint.clear();
     else if (isBuilding()) { if (used === isoCamera) blueprint.drawPlan(); else blueprint.clear(); }
-    else if (options.kraefte === 'an') blueprint.drawForces(used, valley.bridge.truss);
+    // Nur solange jemand hinübergeht: Danach lägen die Linien über Paula.
+    else if (options.kraefte === 'an' && game.phase === 'fahrt') blueprint.drawForces(used, valley.bridge.truss);
     else blueprint.clear();
   }
 
@@ -282,15 +294,15 @@ export async function createBridgeGame({ pipeline, stage, settings, params, work
     if (options.ort === 'werkstatt') showWorkshop();
   }
   function drawWorkshop(dt, time) {
-    if (active) move(shopState, dt, WALK, false); else stroll(shopState, { gas: 0, turn: 0 }, dt, 0);
-    marker.show(workshop.scene, walker.goal, 0, time);
+    if (active) move(shopState, dt, false); else stroll(shopState, { gas: 0, turn: 0 }, dt, 0);
+    marker.show(workshop.scene, walker.goal, () => 0, time);
     workshop.keepInside(shopState.position);
     workshop.follow(shopState.position, dt);
     workshop.update(dt, time, calm);
     filmCamera.position.set(.5, 6.4, 17.5);
     filmCamera.lookAt(.4, 2.5, -1);
     filmCamera.updateMatrixWorld();
-    cast.showPaula(shopState, filmCamera, mood('stehen', 'froehlich'), gaze.atPointer(paula.sprite, filmCamera), workshop.lightFor(), settings.sparsam);
+    cast.showPaula(shopState, filmCamera, mood('stehen', 'froehlich'), gaze.atPointer(paula.sprite, filmCamera), workshop.lightFor(shopState.position), settings.sparsam);
     pipeline.render(workshop.scene, filmCamera);
     blueprint.clear();
   }
@@ -315,8 +327,10 @@ export async function createBridgeGame({ pipeline, stage, settings, params, work
     get position() { return game.state.position; },
     get scene() { return options.ort === 'tal' ? valley.scene : workshop.scene; },
     // Nur im Spiel selbst wirken Tasten und Bauplan, beim Umsehen nicht.
-    setActive(on) { active = on; steering = false; held.clear(); if (!on) stage.style.cursor = ''; refresh(); },
+    setActive(on) { if (on && !active) showNote($('note').textContent, true); active = on; steering = false; held.clear(); if (!on) stage.style.cursor = ''; refresh(); },
     get phase() { return game.phase; },
+    // Für die Geräteprüfung: wo eine Stelle des Tals auf dem Bild liegt, von 0 bis 1.
+    onScreen(x, z) { const p = new THREE.Vector3(x, valley.groundAt(x, z), z).project(isoCamera); return [(p.x + 1) / 2, (1 - p.y) / 2]; },
     get design() { return game.design; },
     get building() { return options.ort === 'tal' && !onTrack(); },
     // Zurück vor die Brücke, der Bau bleibt.

@@ -10,7 +10,7 @@ The game is in an early state: a playable opening with German narration, one val
 
 | Build a bridge and see which beams carry the load | On the phone |
 |---|---|
-| ![Paula and Pip have crossed a wooden bridge over a river](docs/bilder/bruecke.png) | ![The bridge valley on an upright phone](docs/bilder/handy.png) |
+| ![Paula and Pip are crossing a wooden bridge over a river](docs/bilder/bruecke.png) | ![The bridge valley on an upright phone](docs/bilder/handy.png) |
 
 | The workshop | The menu |
 |---|---|
@@ -21,10 +21,10 @@ The game is in an early state: a playable opening with German narration, one val
 | You want to | Do this |
 |---|---|
 | Follow the story | Tap what the golden ring marks, or drag it to its place |
-| Build | Drag from dot to dot for a beam, tap a beam to remove it, then press "Go" |
-| Walk | Tap the ground. Hold to keep leading Paula. Arrow keys or WASD work too. |
-| Go back a chapter | ◀ and ▶ above the picture. You can keep your bridge or reset everything. |
-| Change language, voice, picture, weather | Menu, Settings |
+| Build | Drag from dot to dot for a beam, tap a beam to remove it. Then tap the other bank. |
+| Walk | Tap the ground. Tap twice to run, hold to keep leading Paula. Arrow keys or WASD work too, with Shift to run. |
+| Go back a chapter | ☰ in the corner, then ◀ and ▶. You can keep your bridge or reset everything. |
+| Change language, voice, picture, weather | ☰ Menu, Settings |
 
 It is made for current browsers on computers, tablets and phones. So far it has been tested in Chrome, including simulated phones and tablets, but not yet in Safari or on real devices. Once opened, it also works offline; "Add to Home Screen" installs it. [One single file](https://bjblazko.github.io/paula/paula.html) (14 MB) can be saved and started by double-click.
 

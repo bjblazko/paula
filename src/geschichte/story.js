@@ -11,12 +11,14 @@ import { LINES, STEPS } from './script.js';
 import { createVoice } from './voice.js';
 
 export const SMALL = 800; // schmalere Bilder: Texte stehen darunter statt darin
-const FADE = .7, AFTER_LINE = 1.3, READING = 17, NEAR = .13, MARK_AFTER = 3, SPEED = 3.4, CALM = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const FADE = .7, AFTER_LINE = 1.3, READING = 17, NEAR = .13, MARK_AFTER = 3, SPEED = 3.4, DAWN = 6.7, CALM = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const SOUNDS = {
   klick: () => play([[1, .5, .07], [2.7, .3, .05]], 900, .25), klack: () => play([[1, .6, .16], [1.5, .4, .3], [2.2, .2, .12]], 420, .3),
   plumps: () => setTimeout(() => play([[1, .8, .3], [1.6, .3, .15]], 130, .5, .45), 380), piep: () => [0, .16, .32].forEach((wait, i) => setTimeout(() => play([[1, .5, .16], [2, .2, .1]], [620, 780, 1040][i], .2, 1.12), wait * 1000)),
   sprung: () => play([[1, .4, 4.2], [1.51, .3, 4.2], [2.02, .2, 4]], 90, .3, 9),
 };
+// Was man in der Hand hält, liegt vor allem anderen: näher an der Kamera und im selben Maß kleiner, im Bild also gleich groß.
+const IN_HAND = .5;
 const vector = (p) => new THREE.Vector3(...p), ease = (t) => t * t * (3 - 2 * t), at = (value, t) => (Array.isArray(value) ? value[0] + (value[1] - value[0]) * t : value);
 
 // game: das Spiel im Tal, places: { wald, werkstatt }, onChange: Schritt gewechselt oder Geschichte zu Ende.
@@ -31,15 +33,15 @@ export function createStory({ stage, canvas, status, pipeline, game, places, set
   // Englisch und ohne Stimme richtet sich die Länge nach der Lesezeit.
   function enter(next) {
     const before = step()?.ort;
+    if (drag) putBack();
     index = next;
-    drag = null;
     time = idle = 0;
     walk.goal = null;
     const now = step();
     if (!now) return leave();
     const { ort, lage, paula: actor, satz, dauer, ton } = now;
     if (ort !== 'tal' && before !== ort) places[ort].scene.add(paula.sprite);
-    if (ort === 'tal') game.takePaula();
+    if (ort === 'tal') { game.takePaula(); if (settings.zeitlauf) settings.stunde = DAWN; }
     if (ort === 'werkstatt') werkstatt.set({ ...lage, sofort: before !== ort });
     // Am selben Ort geht sie zu Fuß weiter, statt zu springen.
     if (actor?.geht && before === ort) walk.goal = new THREE.Vector3(actor.x, 0, actor.z);
@@ -52,6 +54,7 @@ export function createStory({ stage, canvas, status, pipeline, game, places, set
     onChange();
   }
   function leave() {
+    if (drag) putBack();
     index = -1;
     voice.stop();
     paula.sprite.visible = true;
@@ -71,7 +74,7 @@ export function createStory({ stage, canvas, status, pipeline, game, places, set
   }
 
   const onScreen = (place) => { const p = place.clone().project(filmCamera); return { x: p.x, y: p.y }; };
-  const isNear = (place, reach = NEAR) => { const p = onScreen(place); return Math.hypot((p.x - pointer.x) * 16 / 9, p.y - pointer.y) < reach * 1.6; };
+  const isNear = (place, reach = NEAR) => { const p = onScreen(place); return Math.hypot((p.x - pointer.x) * filmCamera.aspect, p.y - pointer.y) < reach * 1.6; };
   function aim({ clientX, clientY }) {
     const box = stage.getBoundingClientRect();
     pointer.set((clientX - box.left) / box.width * 2 - 1, 1 - (clientY - box.top) / box.height * 2);
@@ -97,23 +100,33 @@ export function createStory({ stage, canvas, status, pipeline, game, places, set
       const thing = werkstatt[task.ding];
       if (!isNear(thing.position)) { idle = MARK_AFTER; return; }
       drag = { thing, home: thing.position.clone(), lying: thing.rotation.clone() };
+      setShadow(thing, false);
       thing.rotation.set(0, 0, 0); // in der Hand steht es aufrecht
       stage.setPointerCapture(event.pointerId);
       plane.setFromNormalAndCoplanarPoint(filmCamera.getWorldDirection(new THREE.Vector3()).negate(), thing.position.clone().lerp(goal, .5));
+      carry();
     }
   });
   stage.addEventListener('pointermove', (event) => {
     const task = active() && step().aufgabe;
     if (!task) return;
     aim(event);
-    if (drag && ray.ray.intersectPlane(plane, hit)) drag.thing.position.copy(hit);
+    if (drag) carry();
     stage.style.cursor = drag ? 'grabbing' : task.art === 'gehen' || isNear(task.art === 'ziehen' ? werkstatt[task.ding].position : targets[task.ziel]()) ? 'pointer' : '';
   });
-  function putBack() { drag.thing.position.copy(drag.home); drag.thing.rotation.copy(drag.lying); drag = null; }
+  const setShadow = (thing, on) => thing.traverse((part) => { part.castShadow = on; });
+  function carry() {
+    if (!ray.ray.intersectPlane(plane, hit)) return;
+    drag.thing.position.copy(filmCamera.position).lerp(hit, IN_HAND);
+    drag.thing.scale.setScalar(IN_HAND);
+    werkstatt.lightHand(filmCamera.position);
+  }
+  function letGo() { drag.thing.scale.setScalar(1); setShadow(drag.thing, true); werkstatt.lightHand(null); drag = null; }
+  function putBack() { drag.thing.position.copy(drag.home); drag.thing.rotation.copy(drag.lying); letGo(); }
   function drop() {
     if (!drag) return;
     const done = isNear(targets[step().aufgabe.ziel](), .17);
-    if (done) { drag = null; solve(); } else { putBack(); idle = MARK_AFTER; }
+    if (done) { letGo(); solve(); } else { putBack(); idle = MARK_AFTER; }
   }
   stage.addEventListener('pointerup', (event) => { if (drag) { aim(event); drop(); } });
   stage.addEventListener('pointercancel', () => { if (drag) putBack(); });
@@ -160,7 +173,7 @@ export function createStory({ stage, canvas, status, pipeline, game, places, set
     const fade = auf && time < FADE ? { color: auf, amount: 1 - time / FADE } : ab && left < FADE ? { color: ab, amount: 1 - left / FADE } : null;
     captions.draw({
       title: titel && [text('titel'), text('untertitel')], text: satz && text(`satz_${satz}`), seconds: time, task: aufgabe && text(`aufgabe_${step().id}`), fade,
-      marks: marked ? [start, goal].filter(Boolean).map((place) => ({ place, radius })) : drag ? [{ place: goal, radius }] : [], path: marked && start ? [start, goal] : null, small,
+      marks: marked ? [start, goal].filter(Boolean).map((place) => ({ place, radius })) : drag && !isNear(targets[aufgabe.ziel](), .17) ? [{ place: goal, radius }] : [], path: marked && start ? [start, goal] : null, small,
     });
     if (captions.text !== spoken) status.textContent = spoken = captions.text;
   }
@@ -172,7 +185,7 @@ export function createStory({ stage, canvas, status, pipeline, game, places, set
     get scene() { return step().ort === 'tal' ? game.scene : places[step().ort].scene; },
     get voiceOn() { return voice.on; },
     set voiceOn(on) { voice.on = on; onChange(); },
-    skip, leave,
+    skip, leave, setAspect: captions.setAspect,
     // Für die Geräteprüfung: wo auf dem Bild die Hand der Spielerin jetzt hinmuss, von 0 bis 1.
     get hands() {
       const { aufgabe } = step() ?? {}, places = aufgabe ? [aufgabe.ding && werkstatt[aufgabe.ding].position, targets[aufgabe.ziel]()].filter(Boolean) : [];

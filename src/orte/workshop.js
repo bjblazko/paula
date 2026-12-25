@@ -1,10 +1,10 @@
 // Die Zeit-Werkstatt unter der Wurzel, ganz aus eigenen Körpern gebaut. Hier schläft Pip und hier steht die Zeitmaschine.
 import * as THREE from 'three/webgpu';
-import { atan, color, float, floor, positionLocal, sin, step, uniform } from 'three/tsl';
+import { atan, color, float, floor, hash, instanceIndex, mrt, normalView, positionLocal, sin, step, uniform, uv, vec3, vec4 } from 'three/tsl';
 import { createRobot, createWheel, WHEEL } from '../figur/robot.js';
 import { klima } from '../landschaft/klima.js';
 import { createFollower } from '../bewegung/follower.js';
-import { block, idOutput, mesh, newId, seeded, toon, wood } from '../technik/look.js';
+import { block, idOutput, mesh, newId, ON_GROUND, seeded, toon, wood } from '../technik/look.js';
 import { BRASS, DARK_WOOD, earth, gear, limb, MOSS, rock } from './formen.js';
 
 const ROOM = { x: 10, back: -6.5, front: 7, high: 9 }, IRON = '#4b4a4e', LAMP = new THREE.Vector3(-.6, 5.4, .6);
@@ -14,11 +14,13 @@ const flat = (material) => { material.mrtNode = idOutput(newId()); return materi
 function createShell() {
   const shell = new THREE.Group(), rnd = seeded(71), { x, back, front, high } = ROOM, stoneLook = toon(rock);
   const floorPlate = mesh(new THREE.PlaneGeometry(x * 2 + 4, front - back + 4).rotateX(-Math.PI / 2), toon(earth, 1), 0, 0, (front + back) / 2);
+  floorPlate.renderOrder = ON_GROUND;
   const wall = (w, px, pz, turn) => { const m = mesh(new THREE.PlaneGeometry(w, high + 2, 14, 8), toon(earth), px, high / 2, pz); m.rotation.y = turn; const p = m.geometry.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, rnd() * .55); m.geometry.computeVertexNormals(); return m; };
   shell.add(floorPlate, wall(x * 2 + 4, 0, back, 0), wall(front - back + 2, -x, (front + back) / 2, Math.PI / 2), wall(front - back + 2, x, (front + back) / 2, -Math.PI / 2));
   for (let i = 0; i < 26; i++) { // Bodenplatten
     const w = 1 + rnd() * 1.1, slab = block(w, .08, .8 + rnd() * .7, rock, (rnd() - .5) * 16, .02, back + 1.5 + rnd() * 11);
     slab.rotation.y = rnd() * .5 - .25;
+    slab.renderOrder = ON_GROUND;
     shell.add(slab);
   }
   for (let i = 0; i < 24; i++) { // Felsen am Rand
@@ -87,8 +89,35 @@ function createLantern() {
   for (const part of lamp.children) part.castShadow = false;
   swing.position.set(LAMP.x, 8.2, LAMP.z);
   swing.add(lamp);
+  swing.add(createBeam(power, drop));
   return { object: swing, power };
 }
+
+// Der Lichtkegel unter der Lampe schwingt mit ihr.
+const NO_MARK = mrt({ objectId: vec4(0), normal: vec4(0) }); // Konturen dahinter bleiben stehen
+function createBeam(power, drop) {
+  const high = LAMP.y - .3, material = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending });
+  material.colorNode = color('#ffb45c').mul(floor(uv().y.pow(1.6).mul(normalView.z.abs().pow(1.7)).mul(9)).div(9)).mul(power).mul(.36);
+  material.mrtNode = NO_MARK;
+  return new THREE.Mesh(new THREE.CylinderGeometry(.42, 4.2, high, 32, 1, true), material).translateY(-drop - .3 - high / 2);
+}
+
+// Staub, der im Lampenlicht aufleuchtet.
+function createDust(power) {
+  const material = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }), i = float(instanceIndex), t = klima.zeit, chance = (n) => hash(i.add(n * 311 + 40));
+  const fall = chance(1).add(t.mul(.02)).fract(), wide = float(1).sub(fall).mul(3.4).add(.5), angle = chance(2).mul(6.283).add(t.mul(.11));
+  material.positionNode = positionLocal.add(vec3(sin(angle).mul(wide).mul(chance(3)).add(LAMP.x), fall.mul(LAMP.y - .5).add(.3), sin(angle.add(1.571)).mul(wide).mul(chance(3)).add(LAMP.z)));
+  material.colorNode = color('#ffd98a').mul(sin(t.mul(.9).add(chance(4).mul(9))).mul(.35).add(.5)).mul(power);
+  material.mrtNode = NO_MARK;
+  const dust = new THREE.InstancedMesh(new THREE.BoxGeometry(.035, .035, .035), material, 80);
+  for (let k = 0; k < dust.count; k++) dust.setMatrixAt(k, new THREE.Matrix4());
+  dust.frustumCulled = false;
+  return dust;
+}
+
+// Zwei Zahnräder greifen ineinander: Steht das erste auf turn, muss das zweite so stehen. way: Richtung vom ersten zum zweiten.
+const MAIN = { radius: .72, teeth: 10 }, SMALL = { radius: .5, teeth: 8, away: 1.13 };
+const meshed = (turn, way) => way + Math.PI - (turn - way + Math.PI / MAIN.teeth) * MAIN.teeth / SMALL.teeth;
 
 function createMachine() {
   const machine = new THREE.Group(), power = uniform(0), ring = new THREE.Group(), gears = [], brass = toon(BRASS);
@@ -96,14 +125,14 @@ function createMachine() {
   for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2, stud = block(.42, .5, .6, i % 3 ? '#3f8078' : BRASS, Math.cos(a) * 2.5, Math.sin(a) * 2.5, 0); stud.rotation.z = a; ring.add(stud); }
   ring.position.copy(PORTAL);
   const swirl = flat(new THREE.MeshBasicNodeMaterial()), radius = positionLocal.xy.length(), arms = sin(atan(positionLocal.y, positionLocal.x).mul(3).add(radius.mul(3.2)).add(klima.zeit.mul(power.mul(6).add(.4))));
-  swirl.colorNode = color('#0d1a22').add(color(MOSS).mul(floor(arms.mul(.5).add(.5).mul(4)).div(4)).mul(power.mul(1.5).add(.04))).add(color('#fff6d8').mul(float(1).sub(radius.div(2.4)).max(0)).mul(power.mul(1.4)));
+  swirl.colorNode = color('#0d1a22').add(color(MOSS).mul(floor(arms.mul(.5).add(.5).mul(4)).div(4)).mul(power.mul(1.1).add(.05))).add(color('#fff6d8').mul(float(1).sub(radius.div(1.5)).max(0)).mul(power.mul(1.3)));
   const portal = mesh(new THREE.CircleGeometry(2.4, 32), swirl, PORTAL.x, PORTAL.y, PORTAL.z - .05);
   portal.castShadow = false;
   machine.add(ring, portal, block(2.2, .7, 1.4, wood, PORTAL.x, .35, PORTAL.z));
   for (const side of [-1, 1]) machine.add(block(.4, 2.2, .5, DARK_WOOD, PORTAL.x + side * 2.2, 1, PORTAL.z - .2));
   // Schaltkasten mit zwei Zahnrädern und einem leeren Zapfen
   machine.add(block(3, 3.4, .9, DARK_WOOD, 7.1, 1.7, -2.25), block(2.7, 3.1, .1, '#54636a', 7.1, 1.75, -1.78), limb([[5.7, .3, -2.5], [5, .25, -3], [4.6, .4, -4]], .16, .16, BRASS));
-  for (const [r, teeth, x, y, turn] of [[.5, 8, SLOT.x - 1, SLOT.y + .42, -1.6], [.5, 8, SLOT.x + .9, SLOT.y - .55, -1.6]]) { const part = gear(r, teeth); part.position.set(x, y, SLOT.z); gears.push([part, turn]); machine.add(part); }
+  for (const way of [Math.PI * .86, -Math.PI * .17]) { const part = gear(SMALL.radius, SMALL.teeth); part.position.set(SLOT.x + Math.cos(way) * SMALL.away, SLOT.y + Math.sin(way) * SMALL.away, SLOT.z); gears.push([part, way]); machine.add(part); }
   const pin = mesh(new THREE.CylinderGeometry(.15, .15, .34, 10).rotateX(Math.PI / 2), toon(IRON), SLOT.x, SLOT.y, SLOT.z), socket = mesh(new THREE.CircleGeometry(.62, 20), flat(new THREE.MeshBasicNodeMaterial({ color: '#20272b' })), SLOT.x, SLOT.y, SLOT.z - .15);
   machine.add(pin, socket);
   const lever = new THREE.Group();
@@ -118,25 +147,27 @@ function createMachine() {
 
 const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
 
-export function createWorkshop() {
+export function createWorkshop(settings) {
   const scene = new THREE.Scene(), robot = createRobot(), pip = new THREE.Group(), lantern = createLantern(), machine = createMachine();
-  const follower = createFollower(), looseWheel = createWheel(0), looseGear = gear(.72, 10, .2), state = { lampe: 1, rad: true, wach: true, zahnrad: true, hebel: 0, kraft: 0 };
-  let lit = 1, turned = 0;
+  const follower = createFollower(), looseWheel = createWheel(0), looseGear = gear(MAIN.radius, MAIN.teeth, .2), state = { lampe: 1, rad: true, wach: true, zahnrad: true, hebel: 0, kraft: 0 };
+  let lit = 1, turned = 0, swinging = 0, glow = 1, portal = 0;
   scene.background = new THREE.Color('#0b0708');
   pip.add(robot.object);
-  scene.add(createShell(), createMoss(), createFurniture(), lantern.object, machine.object, pip, looseWheel, looseGear);
+  scene.add(createShell(), createMoss(), createFurniture(), lantern.object, createDust(lantern.power), machine.object, pip, looseWheel, looseGear);
 
-  const around = new THREE.HemisphereLight('#9fb4d8', '#3a3030', .5), key = new THREE.SpotLight('#ffd9a0', 0, 40, 1.25, .5, .9), warm = new THREE.PointLight('#ffb45c', 0, 24, 1), stove = new THREE.PointLight('#ff8a3c', 14, 10, 1.4), mossLight = new THREE.PointLight(MOSS, 16, 14, 1.3);
-  key.position.set(LAMP.x + 1.5, 11, LAMP.z + 5);
+  // Die Lampe wirft Schatten, die mit ihr schwingen. Vorher flackert nur das Ofenfeuer durch den Raum.
+  const around = new THREE.HemisphereLight('#7f9ad8', '#2a2026', .5), key = new THREE.SpotLight('#ffcf8c', 0, 40, 1.22, .55, .9), warm = new THREE.PointLight('#ffa64a', 0, 17, 1.2), stove = new THREE.SpotLight('#ff6a24', 0, 26, 1.2, .7, 1.1), embers = new THREE.PointLight('#ff7a2e', 0, 7, 1.4), mossLight = new THREE.PointLight(MOSS, 16, 14, 1.3);
+  const KEY = new THREE.Vector3(LAMP.x + .8, 9.4, LAMP.z + 4), STOVE = new THREE.Vector3(-7.2, 1.3, 1.6);
   key.target.position.set(0, 0, -2);
+  stove.target.position.set(0, 1.5, -.6);
   key.castShadow = true;
-  key.shadow.mapSize.set(1024, 1024);
-  key.shadow.bias = -.002;
-  key.shadow.normalBias = .05;
+  stove.castShadow = settings.weich; // der zweite Schatten nur auf starken Geräten
+  for (const [light, size] of [[key, 1024], [stove, 512]]) { light.shadow.mapSize.set(size, size); light.shadow.bias = -.002; light.shadow.normalBias = .05; }
   warm.position.copy(LAMP).setY(LAMP.y - .7);
-  stove.position.set(-6.4, 1.6, 1.8);
+  embers.position.set(-6.9, 1.4, 1.6);
   mossLight.position.set(6, 2.4, -3);
-  scene.add(around, key, key.target, warm, stove, mossLight);
+  const hand = new THREE.PointLight('#ffe3b0', 0, 9, 1); // leuchtet nur auf das, was man gerade in der Hand hält
+  scene.add(hand, around, key, key.target, warm, stove, stove.target, embers, mossLight);
 
   function placeLoose() {
     looseWheel.position.copy(WHEEL_PLACE);
@@ -152,9 +183,10 @@ export function createWorkshop() {
     lamp: LAMP, slot: SLOT, lever: LEVER.clone().add(new THREE.Vector3(0, 1.4, .1)), portal: PORTAL, wheel: looseWheel, gear: looseGear, home: { wheel: WHEEL_PLACE, gear: GEAR_PLACE },
     get hub() { return robot.wheels[1].getWorldPosition(new THREE.Vector3()).setY(.5); },
     // Welche Teile schon an ihrem Platz sind. Ohne Rad liegt Pip an seinem Schlafplatz.
+    lightHand(position) { hand.intensity = position ? 10 : 0; if (position) hand.position.copy(position); },
     set(values) {
       Object.assign(state, values);
-      if ('lampe' in values) lit = values.sofort ? values.lampe : lit;
+      if ('lampe' in values) { if (values.lampe > lit || values.sofort) swinging = 1; lit = values.sofort ? values.lampe : lit; }
       placeLoose();
       if (!state.rad || values.sofort) follower.place(PIP);
       showPip();
@@ -167,36 +199,45 @@ export function createWorkshop() {
       for (const wheel of robot.wheels) wheel.rotation.x += follower.state.speed * dt / WHEEL;
       showPip();
     },
-    lightFor() {
-      const ambient = mix([.3, .37, .46], [.66, .57, .48], lit), color = mix([.05, .1, .12], [.52, .41, .25], lit);
-      return { ambient, color, direction: key.position, onSurface: (px, py, pz, nx, ny) => Math.min(Math.max((-.75 * ny - .2 * nx + .6 * Math.sqrt(Math.max(0, 1 - nx * nx - ny * ny)) + .3) / 1.2, 0), 1), onPlane: () => .7, tint: (light) => ambient.map((c, i) => c + color[i] * light) };
+    // Licht für die gemalte Paula: Lampe, Ofen und Portal je nach Entfernung. Beleuchtet wird sie aus der Richtung, aus der am meisten kommt.
+    lightFor(position) {
+      const reach = (x, z, far) => 1 / (1 + ((position.x - x) ** 2 + (position.z - z) ** 2) / far ** 2), lamp = lit * (.55 + .45 * reach(LAMP.x, LAMP.z, 6)), fire = glow * reach(STOVE.x, STOVE.z, 5) * (1 - lit * .6), magic = portal * reach(PORTAL.x, PORTAL.z, 4);
+      const ambient = mix([.2, .24, .36], [.5, .42, .4], lit), color = [0, 1, 2].map((i) => lamp * [.86, .66, .4][i] + fire * [1.25, .5, .18][i] + magic * [.35, 1.1, .95][i]);
+      const [x, y, z] = [0, 1, 2].map((i) => lamp * [key.position.x - position.x, 5, 5][i] / 7 + fire * [STOVE.x - position.x, .4, 2.4][i] / 5 + magic * [PORTAL.x - position.x, 1, 1][i] / 3), far = Math.hypot(x, y, z) || 1, direction = new THREE.Vector3(x, y, z);
+      return { ambient, color, direction, onSurface: (px, py, pz, nx, ny) => Math.min(Math.max((x * nx - y * ny + z * Math.sqrt(Math.max(0, 1 - nx * nx - ny * ny))) / far * .85 + .2, 0), 1), onPlane: () => .7, tint: (light) => ambient.map((c, i) => c + color[i] * light) };
     },
     update(dt, time, calm) {
       klima.draussen.value = 0;
       klima.zeit.value += dt;
       klima.ferne.value.set(900, 1000);
       lit += (state.lampe - lit) * Math.min(dt * 7, 1);
-      const flicker = calm ? 1 : 1 + .05 * Math.sin(time * 7) * Math.sin(time * 3.1);
+      // Beim Zeitsprung zieht die Maschine der Lampe den Strom weg.
+      swinging *= Math.exp(-dt * .35);
+      const drain = calm ? 1 - portal * .5 : 1 - portal * (.55 + .3 * Math.sin(time * 23) * Math.sin(time * 5.3)), flicker = drain * (calm ? 1 : 1 + .04 * Math.sin(time * 7) * Math.sin(time * 3.1)), lean = calm ? 0 : (.05 + .13 * swinging + .06 * portal) * Math.sin(time * 1.7);
+      glow = calm ? 1 : 1 + .16 * Math.sin(time * 9) * Math.sin(time * 4.3) + .1 * Math.sin(time * 17.3);
       lantern.power.value = lit * flicker;
-      lantern.object.rotation.z = calm ? 0 : .05 * Math.sin(time * 1.2);
-      around.intensity = .38 + .95 * lit;
-      key.intensity = 48 * lit;
-      warm.intensity = 18 * lit * flicker;
-      stove.intensity = 12 + (calm ? 0 : 3 * Math.sin(time * 9) * Math.sin(time * 4.3));
+      lantern.object.rotation.z = lean;
+      key.position.set(KEY.x + lean * 14, KEY.y, KEY.z + (calm ? 0 : lean * 5));
+      stove.position.set(STOVE.x, STOVE.y + (glow - 1) * .5, STOVE.z + (glow - 1) * 1.1);
+      around.intensity = .3 + .38 * lit;
+      key.intensity = 46 * lit * flicker;
+      warm.intensity = 24 * lit * flicker;
+      stove.intensity = 46 * glow * (1 - .72 * lit);
+      embers.intensity = 14 * glow;
       mossLight.intensity = 9 * (1 - lit * .6);
       looseWheel.visible = !state.rad;
       robot.wheels[1].visible = state.rad;
       robot.setAwake(state.wach);
-      const lean = state.rad ? 0 : .36;
-      robot.object.rotation.z += (lean - robot.object.rotation.z) * Math.min(dt * 9, 1);
+      const tilt = state.rad ? 0 : .36;
+      robot.object.rotation.z += (tilt - robot.object.rotation.z) * Math.min(dt * 9, 1);
       machine.lever.rotation.x += ((state.hebel ? 1.1 : -.25) - machine.lever.rotation.x) * Math.min(dt * 8, 1);
       machine.power.value += (state.kraft - machine.power.value) * Math.min(dt * 1.6, 1);
-      const power = machine.power.value;
+      const power = portal = machine.power.value;
       turned += dt * (state.zahnrad ? .25 + power * 7 : 0);
-      for (const [part, turn] of machine.gears) part.rotation.z = turned * turn;
+      for (const [part, turn] of machine.gears) part.rotation.z = meshed(turned * 1.1, turn);
       if (state.zahnrad) { looseGear.position.copy(SLOT); looseGear.rotation.set(0, 0, turned * 1.1); }
       machine.ring.rotation.z = turned * .5;
-      machine.light.intensity = power * 120;
+      machine.light.intensity = power * (calm ? 90 : 90 + 45 * Math.sin(time * 11) * Math.sin(time * 6.1));
     },
   };
 }

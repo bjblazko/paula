@@ -2,7 +2,7 @@
 <html lang="de">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#1b1464">
+<meta name="theme-color" content="#0b0a14">
 <title>Wald Magasti</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="style.css">
@@ -17,46 +17,44 @@
 </script>
 <div id="app">
   <main>
-    <header id="kopf">
-      <button id="menue-auf" data-label="menu"><span aria-hidden="true">☰</span> <span class="wort" data-text="menu"></span></button>
-      <nav id="kapitelnav" data-label="chapters">
-        <button id="zurueck" data-label="previousChapter">◀</button>
-        <span id="kapitelname"></span>
-        <button id="vor" data-label="nextChapter">▶</button>
-      </nav>
-      <a href="#studio" id="studio-link">Studio</a>
-    </header>
     <div class="platz">
       <div class="stage">
         <canvas id="world" tabindex="0" role="img" data-label="scene"></canvas>
         <svg id="overlay" viewBox="0 0 1600 900" aria-hidden="true"><g id="plan"></g></svg>
         <canvas id="film" aria-hidden="true" hidden></canvas>
         <canvas id="figure" tabindex="0" role="img" aria-label="Figur auf der Bühne. Ziehen oder Pfeiltasten drehen sie." hidden></canvas>
-        <p id="hinweis" hidden></p>
       </div>
     </div>
-    <div id="sprechblase">
+    <header id="kopf">
+      <button id="menue-auf" data-label="menu"><span aria-hidden="true">☰</span></button>
+      <div class="bar">
+        <div id="spielleiste">
+          <button id="undo" data-label="undo"><span class="wort" data-text="undo"></span><span class="zeichen" aria-hidden="true">↶</span></button>
+          <button id="example" data-text="example"></button>
+        </div>
+        <div id="filmleiste" hidden><button id="skip" data-text="skip"></button></div>
+        <a href="#studio" id="studio-link">Studio</a>
+      </div>
+    </header>
+    <div id="fuss">
+      <p id="hinweis" hidden></p>
       <p id="note" role="status">…</p>
       <p id="erzaehlt" role="status"></p>
-    </div>
-    <div class="bar" id="titelleiste" hidden>
-      <button id="begin" class="orange" data-text="begin"></button><button id="valley" class="blau" data-text="toValley"></button>
-    </div>
-    <div class="bar" id="filmleiste" hidden>
-      <button id="skip" class="blau" data-text="skip"></button>
-    </div>
-    <div class="bar" id="spielleiste">
-      <button id="go" class="orange"></button>
-      <button id="undo" class="blau" data-label="undo"><span class="wort" data-text="undo"></span><span class="zeichen" aria-hidden="true">↶</span></button>
-      <button id="example" class="blau" data-text="example"></button>
-      <div role="group" class="segments" id="kamerawahl" data-label="camera">
-        <button data-option="kamera" data-value="bau" data-text="cameraBuild"></button><button data-option="kamera" data-value="fahrt" data-text="cameraDrive"></button></div>
+      <div class="bar" id="hauptleiste"><button id="go" hidden></button></div>
+      <div class="bar" id="titelleiste" hidden>
+        <button id="begin" class="wichtig" data-text="begin"></button><button id="valley" data-text="toValley"></button>
+      </div>
     </div>
   </main>
   <dialog id="menue" aria-labelledby="menue-titel">
     <div class="regenbogen" aria-hidden="true"></div>
     <div class="menuekopf"><button data-seite="haupt" id="menue-zurueck" data-label="back">◀</button><h1 id="menue-titel"></h1><button data-schliessen data-label="close">×</button></div>
     <div class="seite" id="seite-haupt">
+      <nav id="kapitelnav" data-label="chapters">
+        <button id="zurueck" data-label="previousChapter">◀</button>
+        <span id="kapitelname"></span>
+        <button id="vor" data-label="nextChapter">▶</button>
+      </nav>
       <button data-schliessen data-text="resume"></button>
       <button data-seite="kapitel" data-text="chapters"></button>
       <button data-seite="einstellungen" data-text="settings"></button>
@@ -82,7 +80,7 @@
       <fieldset><legend data-text="forces"></legend><div class="segments">
         <button data-option="kraefte" data-value="an" data-text="on"></button><button data-option="kraefte" data-value="aus" data-text="off"></button></div></fieldset>
       <fieldset><legend data-text="daytime"></legend><div class="segments">
-        <button data-wahl="stunde" data-value="6.8" data-text="morning"></button><button data-wahl="stunde" data-value="12" data-text="noon"></button><button data-wahl="stunde" data-value="17.4" data-text="evening"></button><button data-wahl="stunde" data-value="23" data-text="night"></button></div></fieldset>
+        <button data-wahl="stunde" data-value="lauf" data-text="timeRuns"></button><button data-wahl="stunde" data-value="6.8" data-text="morning"></button><button data-wahl="stunde" data-value="12" data-text="noon"></button><button data-wahl="stunde" data-value="17.4" data-text="evening"></button><button data-wahl="stunde" data-value="23" data-text="night"></button></div></fieldset>
       <fieldset><legend data-text="weather"></legend><div class="segments">
         <button data-wahl="wetter" data-value="sonnig" data-text="sunny"></button><button data-wahl="wetter" data-value="wolkig" data-text="cloudy"></button><button data-wahl="wetter" data-value="regen" data-text="rain"></button><button data-wahl="wetter" data-value="gewitter" data-text="storm"></button><button data-wahl="wetter" data-value="nebel" data-text="fog"></button><button data-wahl="wetter" data-value="schnee" data-text="snow"></button></div></fieldset>
       <fieldset><legend data-text="devMode"></legend><div class="segments">

@@ -5,7 +5,7 @@ import { createPrecipitation } from './niederschlag.js';
 import { clamp, moodAt, REGLER, WETTER } from './stimmung.js';
 
 const STORE = 'paula-landschaft', SHADOW = { half: 27, size: 2048, distance: 45 }, NOON = 1.62;
-export const LICHT = { schatten: true, weich: true, wolkenschatten: true, ecken: true, leuchten: true, stufen: true, kontur: true, glatt: true, dunst: true };
+export const LICHT = { schatten: true, weich: true, wolkenschatten: true, ecken: true, leuchten: true, stufen: true, kontur: true, glatt: true, dunst: true, stimmung: true };
 // dichte: wie viele Bäume im Wald stehen.
 export const QUALITAET = {
   voll: { schatten: true, weich: true, wolkenschatten: true, ecken: true, leuchten: true, glatt: true, sparsam: false, dichte: 1 },
@@ -17,7 +17,7 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // qualitaet: auto, voll oder schnell. Ohne WebGPU ist das Gerät vermutlich schwächer, dann beginnt auto sparsam.
 export function loadSettings(strong) {
-  const start = { stunde: 10, wetter: 'sonnig', ...LICHT, qualitaet: 'auto', stufe: strong ? 'voll' : 'sparsam' };
+  const start = { stunde: 7, zeitlauf: !calm, wetter: 'sonnig', ...LICHT, qualitaet: 'auto', stufe: strong ? 'voll' : 'sparsam' };
   for (const key of REGLER) start[key] = WETTER.sonnig[key];
   let kept = {};
   try { kept = JSON.parse(localStorage.getItem(STORE) ?? '{}'); } catch { /* unlesbar: von vorn */ }
@@ -69,7 +69,7 @@ export function createWeather(scene, settings) {
   function lightning(dt, storm) {
     flash = Math.max(flash - dt * 2.2, 0);
     if (calm || !storm || (nextFlash -= dt) > 0) return;
-    flash = .8;
+    flash = 1;
     nextFlash = 6 + Math.random() * 7;
   }
 
@@ -93,7 +93,7 @@ export function createWeather(scene, settings) {
       klima.sonne.value.fromArray(mood.sun);
       klima.mond.value.fromArray(mood.moon);
       klima.sonnenfarbe.value.fromArray(mood.sunColor);
-      klima.licht.value.fromArray(mood.keyLight);
+      klima.licht.value.fromArray(mood.keyLight).addScalar(flash * flash * 2.4); // der Blitz wirft harte Schatten
       klima.zenit.value.fromArray(mood.zenith).addScalar(flash * .25);
       klima.horizont.value.fromArray(mood.horizon).addScalar(flash * .25);
       sky.color.setRGB(...mood.skyLight).addScalar(flash * 1.6);
@@ -108,7 +108,7 @@ export function createWeather(scene, settings) {
     lightFor(position, camera, lamps = [0, 0, 0]) {
       const [x, y, z] = [0, 1, 2].map((i) => new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, i)), dir = [key.dot(x), -key.dot(y), key.dot(z)];
       const through = sunThroughAt(position.x, position.z), tone = (v) => Math.min((v / NOON) ** .45, 1.25);
-      const around = mood.skyLight.map((c, i) => c * .8 / Math.PI + flash * .5 + lamps[i]), full = around.map((c, i) => c + mood.keyLight[i] * through / Math.PI);
+      const around = mood.skyLight.map((c, i) => c / Math.PI + flash * .5 + lamps[i]), full = around.map((c, i) => c + (mood.keyLight[i] * through + flash * flash * 2) / Math.PI);
       const ambient = around.map((c) => tone(c * 1.15)), color = full.map((c, i) => tone(c * 1.15) - ambient[i]);
       return {
         ambient, color, direction: key,

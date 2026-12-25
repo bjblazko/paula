@@ -9,16 +9,16 @@ The game shall be playable on phones and tablets. The author asked for point and
 
 ## Decision
 
-- **Point and click.** A tap on the ground sends Paula there; holding the finger down leads her on. `src/bewegung/walk-to.js` plans the way: around the banks, and to the other side only over the bridge. Arrow keys and WASD still work and take precedence. In the building view, taps belong to the blueprint.
-- **Chapters.** Arrows above the picture and a list in the menu jump to any chapter. Every jump asks whether the bridge stays or everything is reset.
+- **Point and click.** A tap on the ground sends Paula there; holding the finger down leads her on. `src/bewegung/walk-to.js` plans the way: around the banks, and to the other side only over the bridge. Arrow keys and WASD still work and take precedence. In the building view, dots, beams and the space below the deck belong to the blueprint; every other tap is a walk. Paula never sets off by herself: there is no "Go" button, and the bridge has to carry from the moment someone steps on it. She walks; a double tap makes her run.
+- **Chapters.** Arrows and a list in the menu jump to any chapter. Every jump asks whether the bridge stays or everything is reset.
 - **One menu** (`index.html`, `src/spiel/menu.js`) holds chapters, settings, saved game, and legal information. Whatever a player may want to change is there and no longer in the studio: language, voice, picture quality, camera, forces, time of day, weather, saved game. The studio keeps what only the author needs.
-- **Shape of the picture.** Films are always 16:9. While building, the picture may be as narrow as 7:10, so that the bridge stays large on an upright phone. On flat screens the controls move beside the picture.
+- **Full screen.** The picture fills the window, without a frame. Only a small menu button and what can be done right now lie on top; hints fade after eleven seconds. The shape follows the window: while building from 0.45 to 2.4 (width to height), with more rows on narrow screens so that both banks stay visible; films from 0.72 to 2.4 with a wider lens on narrow screens. Beyond that the rest stays black. The first version (same day) had a colourful frame with permanent buttons; the author found it too loud.
 - **Automatic quality.** Below 26 frames per second for three seconds, the game steps down one level: `voll`, `sparsam`, `schnell`. The limit is below 30 because browsers cap the rate at 30 when saving power.
 - **Own font file.** `werkzeuge/schrift.mjs` turns our drawn letters into `assets/schrift/paula.ttf`. No foreign font, no font license.
 
 ## Deviations from huepattl-rams-design
 
-The author decided against that design system for the game. Player interface: bright colours, colour stripes, bevelled buttons, moving rainbow in the menu (still with reduced motion). The studio keeps its plain look.
+The author decided against that design system for the game. Player interface: pixel font, rainbow title, coloured menu entries on a dark, translucent ground. The studio keeps its plain look.
 
 ## Consequences
 

@@ -12,13 +12,15 @@ isoCamera.lookAt(0, 0, 0);
 isoCamera.updateMatrixWorld();
 const isoAxes = [0, 1].map((i) => new THREE.Vector3().setFromMatrixColumn(isoCamera.matrixWorld, i));
 
-// Hohe Bilder auf dem Handy zeigen links und rechts weniger, dafür alles größer.
-export function setAspect(aspect) {
-  Object.assign(isoCamera, { left: -halfH * aspect, right: halfH * aspect });
+// Das Bild füllt den Bildschirm. Hohe Bilder haben mehr Zeilen, schmale einen weiteren Blickwinkel, damit in der Breite genug zu sehen ist.
+const WIDE_ENOUGH = 1.3, opening = (fov, aspect) => 2 * THREE.MathUtils.radToDeg(Math.atan(Math.tan(THREE.MathUtils.degToRad(fov / 2)) * Math.max(1, WIDE_ENOUGH / aspect)));
+export function setAspect(aspect, rows = GRID.h) {
+  const half = rows / PPU / 2;
+  Object.assign(isoCamera, { left: -half * aspect, right: half * aspect, top: half, bottom: -half });
   isoCamera.updateProjectionMatrix();
-  driveCamera.aspect = aspect;
-  driveCamera.updateProjectionMatrix();
+  for (const [camera, fov] of [[driveCamera, 50], [filmCamera, 40]]) { Object.assign(camera, { aspect, fov: Math.min(opening(fov, aspect), 80) }); camera.updateProjectionMatrix(); }
 }
+export const isoRows = () => (isoCamera.top - isoCamera.bottom) * PPU;
 
 export function fitIsoCamera(zoom = 1) {
   isoCamera.zoom = zoom;

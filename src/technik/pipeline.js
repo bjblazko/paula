@@ -1,6 +1,6 @@
 // Rendert klein, zieht 1-Pixel-Konturen, dunkelt Ecken ab und lässt Helles leuchten.
 import * as THREE from 'three/webgpu';
-import { max, mix, mrt, normalView, output, pass, screenUV, smoothstep, step, uniform, vec2, vec4 } from 'three/tsl';
+import { dot, max, mix, mrt, normalView, output, pass, screenUV, smoothstep, step, uniform, vec2, vec3, vec4 } from 'three/tsl';
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { GRID, GROUND_ID, SPRITE_ID } from './look.js';
@@ -16,8 +16,15 @@ export async function createPipeline(canvas) {
   await renderer.init();
   renderer.info.autoReset = false; // zählt über alle Durchgänge eines Bildes, zurückgesetzt wird in start.js
 
-  const outline = uniform(1), corners = uniform(0), glow = uniform(0), texel = uniform(new THREE.Vector2(1 / GRID.w, 1 / GRID.h)), views = new Map();
+  const outline = uniform(1), corners = uniform(0), glow = uniform(0), graded = uniform(1), texel = uniform(new THREE.Vector2(1 / GRID.w, 1 / GRID.h)), views = new Map();
   let fine = 1;
+
+  // Farbstimmung: kühle Tiefen, warme Lichter und dunklere Ränder lenken den Blick in die Mitte.
+  function grade(picture) {
+    const bright = smoothstep(.02, .55, dot(picture, vec3(.3, .55, .15))), toned = picture.mul(mix(vec3(.8, .9, 1.14), vec3(1.1, 1.02, .9), bright));
+    const edge = smoothstep(.34, .8, screenUV.sub(.5).mul(vec2(1, .92)).length());
+    return mix(picture, toned.mul(edge.mul(-.55).add(1)), graded);
+  }
 
   // Jede Kamera bekommt ihre eigene Kette, weil die Eckenabdunklung fest an einer Kamera hängt.
   function createView(camera) {
@@ -44,14 +51,15 @@ export async function createPipeline(canvas) {
     const isScene = step(.5, own).mul(step(own, SPRITE_ID - 1)), shade = mix(1, dark.x.div(max(dark.y, 1)), corners.mul(isScene).mul(close).mul(visible));
     const base = color.sample(screenUV).rgb.mul(shade), ink = base.mul(.16).add(vec4(.018, .007, .004, 0).rgb);
     const light = bloom(color, GLOW.strength, GLOW.radius, GLOW.threshold);
-    return { scenePass, pipeline: new THREE.RenderPipeline(renderer, vec4(mix(base, ink, edge).add(light.rgb.mul(glow)), 1)) };
+    return { scenePass, pipeline: new THREE.RenderPipeline(renderer, vec4(grade(mix(base, ink, edge).add(light.rgb.mul(glow))), 1)) };
   }
 
   return {
     renderer,
     isWebGPU: Boolean(renderer.backend.isWebGPUBackend),
     setOutline: (on) => { outline.value = on ? 1 : 0; },
-    setEffects({ ecken, leuchten, glatt }) {
+    setEffects({ ecken, leuchten, glatt, stimmung }) {
+      graded.value = stimmung ? 1 : 0;
       corners.value = ecken ? CORNER.strength : 0;
       glow.value = leuchten ? 1 : 0;
       fine = glatt ? 2 : 1;

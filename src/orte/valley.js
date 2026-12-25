@@ -7,7 +7,7 @@ import { createWeather } from '../landschaft/wetter.js';
 import { streamX, terrainHeight } from '../kern/terrain.js';
 import { PLACE } from '../kern/track.js';
 import { HALF_SPAN, WATER } from '../kern/truss.js';
-import { block, GROUND_ID, idOutput, mesh, newId, paint, seeded, speckle, stone, TEXELS, toon, wood } from '../technik/look.js';
+import { block, GROUND_ID, idOutput, mesh, newId, ON_GROUND, paint, seeded, speckle, stone, TEXELS, toon, wood } from '../technik/look.js';
 
 const SIZE = 120;
 
@@ -153,7 +153,9 @@ const clearOfTrack = ({ position: { x, z } }) => { const along = Math.max((x - P
 
 export function createValley(settings) {
   const scene = new THREE.Scene(), bridge = createBridge(), lanterns = createLanterns(), weather = createWeather(scene, settings);
-  scene.add(...createGround(), bridge.object, createSpareParts(), createTufts((x, z) => (Math.abs(z) > 2.6 && Math.abs(x - streamX(z)) > 5.6 ? terrainHeight(x, z) : null)), ...lanterns,
+  const floor = [...createGround(), createTufts((x, z) => (Math.abs(z) > 2.6 && Math.abs(x - streamX(z)) > 5.6 ? terrainHeight(x, z) : null))];
+  for (const part of floor) part.renderOrder = ON_GROUND;
+  scene.add(...floor, bridge.object, createSpareParts(), ...lanterns,
     ...scatter(75, 100, 31, createTree).filter(clearOfTrack),
     ...scatter(30, 70, 32, (x, z, rnd) => mesh(new THREE.DodecahedronGeometry(.3 + rnd() * .5), toon(stone), x, terrainHeight(x, z) + .1, z)).filter(clearOfTrack));
   // Laternenlicht an einer Stelle, damit auch die gemalte Paula davon etwas abbekommt.

@@ -30,7 +30,7 @@ export function createMenu({ chapters, getChapter, onJump, getValue, setValue, g
     refresh();
     dialog.scrollTop = 0;
     if (!dialog.open) { dialog.showModal(); onToggle(); }
-    dialog.querySelector('.seite:not([hidden]) button')?.focus({ preventScroll: true });
+    (dialog.querySelector('.seite:not([hidden]) > button') ?? dialog.querySelector('.seite:not([hidden]) button'))?.focus({ preventScroll: true });
   }
   const close = () => dialog.close();
   function askJump(id) { wanted = id; show('sprung'); }

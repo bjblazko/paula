@@ -1,9 +1,9 @@
 // Der Wald Magasti am Abend: leuchtende Bäume, ein Bach, das Schloss in der Ferne und Paulas Baum mit dem Licht unter der Wurzel.
 import * as THREE from 'three/webgpu';
-import { color, float, floor, hash, instanceIndex, mix, positionLocal, positionWorld, sin, step, uniform, vec2, vec3 } from 'three/tsl';
+import { color, float, floor, hash, instanceIndex, mix, mrt, normalView, positionLocal, positionWorld, sin, step, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
 import { klima, lampGlow, noiseAt } from '../landschaft/klima.js';
 import { createWeather } from '../landschaft/wetter.js';
-import { block, GROUND_ID, idOutput, mesh, newId, seeded, speckle, stone, toon } from '../technik/look.js';
+import { block, GROUND_ID, idOutput, mesh, newId, ON_GROUND, seeded, speckle, stone, toon } from '../technik/look.js';
 import { barkPale, limb } from './formen.js';
 import { flickering } from './tree-kit.js';
 import { createTree, createTrees, FOREST_TREES, PAULAS_TREE } from './trees.js';
@@ -83,10 +83,16 @@ function createPaulasTree() {
   hole.colorNode = mix(color('#ffbf62').mul(light.mul(1.25)), color('#140b08'), floor(edge.add(light.mul(-.25)).max(0).mul(6)).div(6).min(1));
   hole.mrtNode = idOutput(newId());
   const mouth = mesh(new THREE.CircleGeometry(2.1, 24), hole, 0, .5, 4.35), lamp = new THREE.PointLight('#ffb45c', 0, 16, 1.4);
+  // Lichtschein, der aus der Höhle auf den Platz fällt.
+  const haze = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending });
+  haze.colorNode = color('#ff9c3c').mul(floor(uv().y.pow(1.8).mul(normalView.y.abs().max(normalView.x.abs()).oneMinus().mul(.6).add(.4)).mul(8)).div(8)).mul(light).mul(.3);
+  haze.mrtNode = mrt({ objectId: vec4(0), normal: vec4(0) }); // Konturen dahinter bleiben stehen
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(1.7, 4.4, 9, 32, 1, true).translate(0, -4.5, 0).rotateX(-Math.PI / 2), haze);
+  beam.position.set(0, .5, 4.5);
   mouth.castShadow = false;
   lamp.position.set(0, 1.6, 6);
-  object.add(mouth, lamp);
-  return { object, update: tree.update, setLight(value) { light.value = value; lamp.intensity = value * 45; } };
+  object.add(mouth, beam, lamp);
+  return { object, update: tree.update, setLight(value) { const breath = 1 + .1 * Math.sin(klima.zeit.value * 1.9) + .05 * Math.sin(klima.zeit.value * 7.3); light.value = value * breath; lamp.intensity = value * 70 * breath; } };
 }
 
 function createCastle() {

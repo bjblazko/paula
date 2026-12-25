@@ -46,6 +46,8 @@ async function check(name) {
     const touch = (type, x, y) => send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
     const tapAt = async (x, y) => { await touch('touchStart', x, y); await pause(60); await touch('touchEnd'); await pause(150); };
     const drag = async ([x, y], [toX, toY]) => { await touch('touchStart', x, y); for (let i = 1; i <= 8; i++) { await pause(30); await touch('touchMove', x + (toX - x) * i / 8, y + (toY - y) * i / 8); } await pause(60); await touch('touchEnd'); await pause(150); };
+    // Hält ein Ding kurz über das Ziel, macht ein Bild und lässt es dann daneben los.
+    const hold = async ([x, y], [toX, toY], title) => { await touch('touchStart', x, y); await pause(60); await touch('touchMove', toX - 40, toY + 25); await pause(300); await picture(title); await touch('touchMove', x, y); await pause(60); await touch('touchEnd'); await pause(150); };
     const tap = async (selector) => { const at = await read(`(()=>{const e=document.querySelector(${JSON.stringify(selector)});if(!e||e.disabled)return null;e.scrollIntoView({block:'nearest'});const b=e.getBoundingClientRect();return b.width?[b.x+b.width/2,b.y+b.height/2]:null})()`); if (at) await tapAt(...at); else problems.push(`nicht antippbar: ${selector}`); };
     const picture = async (title) => writeFileSync(join(folder, `${name}-${title}.png`), Buffer.from((await send('Page.captureScreenshot')).data, 'base64'));
     const layout = async (where) => { for (const text of await read(`[...document.querySelectorAll('main button, main a, #menue[open] button')].filter(e=>e.getClientRects().length&&(!document.querySelector('#menue').open||e.closest('#menue'))).flatMap(e=>{const b=e.getBoundingClientRect(),out=[],n=e.id||e.textContent;if(b.left<-1||b.right>innerWidth+1||(!e.closest('#menue')&&(b.top<-1||b.bottom>innerHeight+1)))out.push(n+' außerhalb');if(b.height<43)out.push(n+' zu niedrig: '+b.height);if(e.scrollWidth>e.clientWidth+1)out.push(n+' abgeschnitten');return out})`)) problems.push(`${where}: ${text}`); };
@@ -72,7 +74,7 @@ async function check(name) {
       await pause(900);
       if (task === 'rad') { await layout('Aufgabe'); await picture('5-aufgabe'); }
       const hands = await onStage(await read('paula.story.hands'));
-      if (hands.length > 1) await drag(...hands); else await tapAt(...hands[0]);
+      if (hands.length > 1) { if (task === 'zahnrad') await hold(...hands, '5b-in-der-hand'); await drag(...hands); } else await tapAt(...hands[0]);
       await until(`${task} gelöst`, `paula.story.step!==${JSON.stringify(task)}`, 12);
     }
     await tap('#skip');
@@ -81,16 +83,20 @@ async function check(name) {
     // Einen Balken ziehen, dann Beispiel, losgehen, drüben umhergehen.
     const beams = await read('paula.game.design.length'), nodes = await read(`[...document.querySelectorAll('#plan .node')].map(e=>{const b=e.getBoundingClientRect();return [b.x+b.width/2,b.y+b.height/2]})`), gap = nodes.length > 9 ? Math.hypot(nodes[8][0] - nodes[7][0], nodes[8][1] - nodes[7][1]) : 0;
     if (gap) { await drag(nodes[9], nodes[16]); if (await read('paula.game.design.length') !== beams + 1) problems.push('Balken ließ sich nicht ziehen'); } else problems.push('kein Bauplan');
-    await tap('#example'); await picture('7-beispiel'); await tap('#go'); await pause(1200);
+    await tap('#example'); await pause(500); await picture('7-beispiel');
+    // Von allein geht niemand los, erst ein Tippen ans andere Ufer schickt Paula hinüber.
+    const home = await read('paula.game.position.x'); await pause(700); if (Math.abs(await read('paula.game.position.x') - home) > .1) problems.push('Paula geht ohne Antippen los');
+    const [across] = await onStage([await read('paula.game.onScreen(7.7,0)')]); if (across[0] < 0 || across[0] > width || across[1] < 0 || across[1] > height) problems.push('das andere Ufer liegt außerhalb des Bildes');
+    await tapAt(...across); await pause(1600); await picture('7b-unterwegs');
     await until('drüben', 'paula.game.phase==="geschafft"', 30); await picture('8-drueben');
     const before = await read('[paula.game.position.x,paula.game.position.z]'); await tapAt(...(await onStage([[.62, .3]]))[0]); await pause(300); await picture('9-antippen'); await pause(2200);
     const after = await read('[paula.game.position.x,paula.game.position.z]'), walked = Math.hypot(after[0] - before[0], after[1] - before[1]);
     if (walked < 1) problems.push(`Antippen bewegt Paula nicht (${walked.toFixed(2)})`);
 
     // Ein Kapitel zurück, erst mit Brücke, dann alles zurücksetzen.
-    await tap('#zurueck'); await layout('Sprung'); await picture('10-sprung'); await tap('#sprung-behalten'); await until('voriges Kapitel', 'paula.story.step==="maschine"', 5);
+    await tap('#menue-auf'); await tap('#zurueck'); await layout('Sprung'); await picture('10-sprung'); await tap('#sprung-behalten'); await until('voriges Kapitel', 'paula.story.step==="maschine"', 5);
     if (await read('paula.game.design.length') < 10) problems.push('Brücke ging beim Springen verloren');
-    await tap('#zurueck'); await tap('#sprung-neu'); await until('noch ein Kapitel zurück', 'paula.story.step==="schlaeft"', 5);
+    await tap('#menue-auf'); await tap('#zurueck'); await tap('#sprung-neu'); await until('noch ein Kapitel zurück', 'paula.story.step==="schlaeft"', 5);
     if (await read('paula.game.design.length') !== 6) problems.push('Zurücksetzen wirkte nicht');
     const speed = await read(`new Promise(d=>{let n=0;const a=performance.now(),f=()=>{n++;performance.now()-a<3000?requestAnimationFrame(f):d(Math.round(n/3))};requestAnimationFrame(f)})`);
 

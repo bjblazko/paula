@@ -108,7 +108,7 @@ If nothing happens for three seconds, a task marks what to touch. Space or Enter
 ```mermaid
 stateDiagram-v2
   [*] --> bauen
-  bauen --> fahrt: drive
+  bauen --> fahrt: Paula or Pip steps on the bridge
   fahrt --> geschafft: reaches the other bank
   fahrt --> platsch: bridge breaks, falls into the water
   platsch --> bauen: rebuild
@@ -152,7 +152,7 @@ flowchart LR
 
 ## 8. Cross-cutting concepts
 
-- **Pixel grid.** Outdoor scenes are drawn at a height of 540 pixels and enlarged without smoothing. Textures use 32 pixels per unit.
+- **Pixel grid.** The picture is drawn with 540 rows (more while building on narrow screens) and enlarged without smoothing. Textures use 32 pixels per unit.
 - **Object numbers.** Every object writes a number into a second image. Outlines appear where the number changes; the ground and painted characters have none.
 - **Fog.** The amount depends on how much air lies between the camera and a point, averaged over height because fog is denser near the ground. So visibility only drops with distance. The amount is stored next to the object number, and outlines and dark corners fade with it. The building view uses a fixed distance, because its camera is placed artificially far away.
 - **Weather.** All outdoor materials read the same values (`klima`): wind, wetness, snow, cloud shadow, night. Changes blend smoothly.
@@ -161,12 +161,14 @@ flowchart LR
 - **Paula and Pip.** Both are separate bodies with their own movement and weight. The player walks with Paula; Pip follows her trail, so he uses the same bridge, and stops at an edge. The bridge can break under either of them.
 - **Developer mode.** Off by default: no studio and no link to it. The switch is in the menu under settings; F2 and the address `#studio` work too. The browser remembers the choice. The panels fold, and on an upright phone the studio sits below the picture.
 - **Point and click.** See [ADR 11](adr/0011-touch-first-interface.md). `?pruefung` in the address gives `werkzeuge/geraete.mjs` access to the running game.
+- **Layers.** The ground is drawn first (`ON_GROUND`), then marks on it without a depth test, then everything that stands on it. So a mark is never half buried and never covers a character; behind an obstacle it shines through faintly. A thing in the hand is moved halfway towards the camera and shrunk by the same factor: it looks unchanged but lies in front of everything.
+- **Light.** Little ambient light, strong directed light. In the valley time passes by itself (about ten minutes for a day, slower at dawn and dusk) unless the player picks a time; the story arrives at dawn. In the workshop the swinging lamp moves the shadows, before that only the stove flickers (its own shadow only at level `voll`), and the time machine draws power from the lamp. Paula is lit from the direction that contributes most. A final colour grade cools shadows, warms highlights and darkens the edges.
 - **Glowing trees.** `src/orte/trees.js` holds six designs. Number 6, the blossom tree, is Paula's tree and stands above the cave; the forest mixes the others (1, 2, 3, 4, 7), so pink appears only there. Numbers 5 and 8 were dropped; the remaining numbers stay as they were. `tree-kit.js` builds a design once, merges parts with the same material and plants it any number of times, each with its own size, turn and shade. Each planting has a life value from 0 to 1: as it falls, the light retreats from the crown into the root and the leaves turn grey. The studio shows all designs under "Versuche" → "Bäume" (`?versuch=baeume`, optional `&baum=6&zeit=tag&licht=aus`).
 - **Experiments.** The marble run is a test bench for free physics. It is opened in the studio and is not part of the game.
 - **Narration.** German lines are spoken by a synthetic voice and stored as MP3 files; English shows text only. The text on screen and the spoken text must be identical, `npm test` checks this. New lines: edit `quellen/stimme/texte.json`, run `sprechen.py` on a machine with a graphics card, then `node werkzeuge/stimme.mjs`.
 - **Saving.** Bridge and marble run are saved after every change. The format has a version number; damaged or foreign files are rejected without changing anything. Saves and settings under the former name `wald-magasti` are still read; `src/umzug.js` moves them to `paula` at start.
 - **Languages.** Player texts are in `src/spiel/texts.js`. A test ensures that both languages are complete.
-- **Accessibility.** Reduced motion switches off lightning, camera moves in the story and the flicker in the workshop. Controls have labels and a visible focus.
+- **Accessibility.** Reduced motion switches off lightning, camera moves in the story, the flicker and swinging lamp in the workshop, and passing time. Controls have labels and a visible focus.
 
 ## 9. Architecture decisions
 

@@ -34,15 +34,15 @@ export function moodAt(stunde, { wolken, regen, nebel }) {
   const raw = [-cos(turn) * .95, height, .42], length = hypot(...raw), sun = raw.map((v) => v / length);
   const moonUp = height < -.02, moon = [-sun[0] * .7, max(-sun[1], .35), .5], moonLength = hypot(...moon);
   // Am Horizont wechselt das Licht von Sonne zu Mond. Beide sind dort dunkel, darum sieht man keinen Sprung.
-  const key = moonUp ? moon.map((v) => v / moonLength) : [sun[0], max(sun[1], .09), sun[2]];
-  const strength = moonUp ? .75 * smooth(-.02, -.22, height) : 3.7 * smooth(-.02, .3, height) ** .7, dim = 1 - .9 * cover - .25 * nebel * (1 - cover);
+  const key = moonUp ? moon.map((v) => v / moonLength) : [sun[0], max(sun[1], .24), sun[2]];
+  const strength = moonUp ? .75 * smooth(-.02, -.22, height) : 4.5 * smooth(-.02, .26, height) ** .6, dim = 1 - .9 * cover - .25 * nebel * (1 - cover);
   const grey = GREY.map((c) => c * (.05 + .95 * day) * (1 - .3 * regen)), veil = cover * .85;
   const zenith = mix(byHeight(ZENITH, height), grey.map((c) => c * .8), veil), horizon = mix(byHeight(HORIZON, height), grey, max(veil, nebel * .6));
-  const sky = mix(zenith, horizon, .5), bright = max(...sky, .001), light = .42 + (1.15 + .35 * cover) * day;
+  const sky = mix(zenith, horizon, .5), bright = max(...sky, .001), light = .36 + (.72 + .6 * cover) * day; // wenig Umgebungslicht: Schatten dürfen dunkel sein
   return {
     sun, moon: moon.map((v) => v / moonLength), key, day, night: 1 - day,
     keyLight: (moonUp ? MOON : byHeight(SUN, height)).map((c) => c * strength * dim),
-    skyLight: sky.map((c) => (c / bright * .75 + .25) * light), groundLight: GRASS.map((c) => c * light * 1.5),
+    skyLight: sky.map((c) => (c / bright * .85 + .15) * light), groundLight: GRASS.map((c) => c * light * 1.5),
     zenith, horizon, sunColor: byHeight(SUN, height), lamps: smooth(.45, .9, 1 - day * (1 - .45 * cover)),
   };
 }
