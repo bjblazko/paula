@@ -1,4 +1,4 @@
-# Improvement of Wald Magasti
+# Improvement of Paula
 
 Structured after [aim42](https://aim42.org): analyze, evaluate, improve. Last updated: 2026-12-24.
 

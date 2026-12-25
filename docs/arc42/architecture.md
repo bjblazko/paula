@@ -1,4 +1,4 @@
-# Architecture of Wald Magasti
+# Architecture of Paula
 
 Structured after [arc42](https://arc42.org). Last updated: 2026-12-24.
 
@@ -139,7 +139,7 @@ sequenceDiagram
 ```mermaid
 flowchart LR
   source[Source folder] -->|npm run bauen| build[werkzeuge/bauen.mjs]
-  build --> single[dist/wald-magasti.html]
+  build --> single[dist/paula.html]
   build --> web[dist/web]
   single -->|double-click| browser1[Browser, offline]
   web -->|HTTPS web space| browser2[Browser] -->|service worker| offline[Installed app, offline]
@@ -162,7 +162,7 @@ flowchart LR
 - **Tree designs.** `src/orte/trees.js` holds eight numbered designs for the glowing trees; the studio shows them under "Versuche" → "Bäume" (`?versuch=baeume`, optional `&baum=1..8&zeit=tag&licht=aus`). Each tree has a life value from 0 to 1: as it falls, the light retreats from the crown into the root. They are candidates; the forest still uses its first trees.
 - **Experiments.** The marble run is a test bench for free physics. It is opened in the studio and is not part of the game.
 - **Narration.** German lines are spoken by a synthetic voice and stored as MP3 files; English shows text only. The text on screen and the spoken text must be identical, `npm test` checks this. New lines: edit `quellen/stimme/texte.json`, run `sprechen.py` on a machine with a graphics card, then `node werkzeuge/stimme.mjs`.
-- **Saving.** Bridge and marble run are saved after every change. The format has a version number; damaged or foreign files are rejected without changing anything.
+- **Saving.** Bridge and marble run are saved after every change. The format has a version number; damaged or foreign files are rejected without changing anything. Saves and settings under the former name `wald-magasti` are still read; `src/umzug.js` moves them to `paula` at start.
 - **Languages.** Player texts are in `src/spiel/texts.js`. A test ensures that both languages are complete.
 - **Accessibility.** Reduced motion switches off lightning, camera moves in the story and the flicker in the workshop. Controls have labels and a visible focus.
 

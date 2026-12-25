@@ -9,7 +9,7 @@ export function buildSavePanel(root, game, onReset) {
 
   function save() {
     const url = URL.createObjectURL(new Blob([game.exportSave()], { type: 'application/json' }));
-    element('a', { href: url, download: 'wald-magasti-spielstand.json' }).click();
+    element('a', { href: url, download: 'paula-spielstand.json' }).click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
   picker.addEventListener('change', async () => {

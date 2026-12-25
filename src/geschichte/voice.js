@@ -2,7 +2,7 @@
 import { fileUrl } from '../technik/files.js';
 import { output } from '../technik/sound.js';
 
-const STORE = 'wald-magasti-stimme';
+const STORE = 'paula-stimme';
 const remembered = () => { try { return localStorage.getItem(STORE) !== 'aus'; } catch { return true; } };
 
 export function createVoice(ids) {

@@ -14,7 +14,7 @@ import { createValley } from '../orte/valley.js';
 import { currentLanguage, setLanguage, text, translatePage } from './texts.js';
 
 const $ = (id) => document.getElementById(id);
-const SAVE = 'wald-magasti-spielstand';
+const SAVE = 'paula-spielstand';
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const KEYS = { ArrowUp: 'gas', KeyW: 'gas', ArrowDown: 'back', KeyS: 'back', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right' };
 const BUILD_VIEW = new THREE.Vector3(0, .6, 0), TRACK_ZOOM = 1.5;

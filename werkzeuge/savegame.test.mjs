@@ -7,6 +7,7 @@ import { EXAMPLE as TRACK } from '../src/kern/track.js';
 const altered = (change) => JSON.stringify({ ...JSON.parse(writeSavegame({ bruecke: EXAMPLE })), ...change });
 test('Spielstand übersteht Schreiben und Lesen', () => assert.deepEqual(readSavegame(writeSavegame({ bruecke: EXAMPLE })), { bruecke: EXAMPLE }));
 test('Leere Brücke ist ein gültiger Stand', () => assert.deepEqual(readSavegame(writeSavegame({ bruecke: [] })), { bruecke: [] }));
+test('Stand mit dem früheren Namen bleibt lesbar', () => assert.deepEqual(readSavegame(altered({ spiel: 'wald-magasti' })), { bruecke: EXAMPLE }));
 test('Kaputtes und Fremdes wird abgewiesen', () => {
   for (const text of ['', 'null', '{}', '<html>', altered({ spiel: 'anderes' }), altered({ version: 99 }), altered({ bruecke: 'x' })]) assert.equal(readSavegame(text), null);
 });

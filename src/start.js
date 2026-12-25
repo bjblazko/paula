@@ -1,4 +1,5 @@
 // Startet die App: ein Spiel, dazu das Studio mit drei Bereichen. Der Teil hinter # in der Adresse bestimmt, was zu sehen ist.
+import './umzug.js';
 import * as THREE from 'three/webgpu';
 import { loadSettings, saveSettings } from './landschaft/wetter.js';
 import { REGLER, WETTER } from './landschaft/stimmung.js';
@@ -33,7 +34,7 @@ function readRoute() {
 }
 
 // Entwicklermodus: Nur wenn er an ist, gibt es das Studio und den Link dorthin. Die Adresse mit #studio schaltet ihn ein, F2 an und aus.
-const DEV_STORE = 'wald-magasti-entwicklung';
+const DEV_STORE = 'paula-entwicklung';
 const devMode = {
   get on() { try { return localStorage.getItem(DEV_STORE) === 'an'; } catch { return location.hash.startsWith('#studio'); } },
   set on(value) { try { localStorage.setItem(DEV_STORE, value ? 'an' : 'aus'); } catch { /* privater Modus: gilt über die Adresse */ } },

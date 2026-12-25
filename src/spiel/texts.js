@@ -73,7 +73,7 @@ export const TEXTS = {
 };
 export const chooseLanguage = (wanted, system = []) => [wanted, ...system.map((l) => l.slice(0, 2))].find((l) => Object.hasOwn(TEXTS, l ?? '')) ?? 'en';
 
-const STORE = 'wald-magasti-sprache';
+const STORE = 'paula-sprache';
 const remembered = () => { try { return localStorage.getItem(STORE); } catch { return null; } };
 let language = chooseLanguage(remembered(), globalThis.navigator?.languages);
 export const text = (key) => TEXTS[language][key];

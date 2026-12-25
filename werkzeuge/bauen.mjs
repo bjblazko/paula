@@ -1,5 +1,5 @@
 // Baut die auslieferbaren Fassungen, ohne fremdes Werkzeug:
-//   dist/wald-magasti.html   eine einzige Datei, startet auch per Doppelklick ohne Internet
+//   dist/paula.html   eine einzige Datei, startet auch per Doppelklick ohne Internet
 //   dist/web/                dieselbe Datei als installierbare Web-App für einen Webspace
 import { createHash } from 'node:crypto';
 import { copyFileSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -46,9 +46,9 @@ const MANIFEST = {
   icons: [192, 512].map((size) => ({ src: `symbol-${size}.png`, sizes: `${size}x${size}`, type: 'image/png' })),
 };
 const worker = (version) => `// Hält das Spiel auf dem Gerät, damit es ohne Internet startet. Eine neue Fassung bringt einen neuen Namen mit.
-const CACHE = 'wald-magasti-${version}', FILES = ['./', 'manifest.webmanifest', 'symbol-192.png', 'symbol-512.png'];
+const CACHE = 'paula-${version}', FILES = ['./', 'manifest.webmanifest', 'symbol-192.png', 'symbol-512.png'];
 addEventListener('install', (event) => event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(FILES))));
-addEventListener('activate', (event) => event.waitUntil(caches.keys().then((names) => Promise.all(names.filter((name) => name.startsWith('wald-magasti-') && name !== CACHE).map((name) => caches.delete(name))))));
+addEventListener('activate', (event) => event.waitUntil(caches.keys().then((names) => Promise.all(names.filter((name) => name.startsWith('paula-') && name !== CACHE).map((name) => caches.delete(name))))));
 addEventListener('fetch', (event) => { if (event.request.method === 'GET') event.respondWith(caches.match(event.request, { ignoreSearch: true }).then((hit) => hit ?? fetch(event.request))); });
 `;
 
@@ -57,7 +57,7 @@ const licenses = Object.entries(LIBRARIES).map(([name, folder]) => `${name} ${JS
 const html = singleFile(licenses), version = createHash('sha256').update(html).digest('hex').slice(0, 12), web = join(DIST, 'web');
 rmSync(DIST, { recursive: true, force: true });
 mkdirSync(web, { recursive: true });
-writeFileSync(join(DIST, 'wald-magasti.html'), html);
+writeFileSync(join(DIST, 'paula.html'), html);
 writeFileSync(join(web, 'index.html'), html.replace('<link rel="icon" href="data:,">', '<link rel="icon" href="symbol-192.png">\n<link rel="apple-touch-icon" href="symbol-192.png">\n<link rel="manifest" href="manifest.webmanifest">\n<script>navigator.serviceWorker?.register(\'sw.js\');</script>'));
 writeFileSync(join(web, 'manifest.webmanifest'), JSON.stringify(MANIFEST, null, 2));
 writeFileSync(join(web, 'sw.js'), worker(version));

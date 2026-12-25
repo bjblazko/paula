@@ -1,4 +1,6 @@
-# Wald Magasti
+# Paula
+
+**Wald Magasti** is the title shown in the game; `paula` is the name of the project, the package and all technical identifiers.
 
 A browser game about building, tinkering and trying again. Paula and her round robot travel through the forest kingdom of Magasti, build bridges and see what holds. There are no monsters, no countdowns and no way to lose.
 
@@ -17,7 +19,7 @@ npm run bauen   # writes the distributable versions to dist/
 
 | Result of `npm run bauen` | Use |
 |---|---|
-| `dist/wald-magasti.html` | One self-contained file. Double-click to play, no server needed. |
+| `dist/paula.html` | One self-contained file. Double-click to play, no server needed. |
 | `dist/web/` | The same game as an installable web app (PWA). Needs HTTPS web space once, then works offline. |
 
 ## Studio

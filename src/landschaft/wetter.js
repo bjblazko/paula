@@ -4,7 +4,7 @@ import { hazeNode, klima, skyNode, sunThrough, sunThroughAt } from './klima.js';
 import { createPrecipitation } from './niederschlag.js';
 import { clamp, moodAt, REGLER, WETTER } from './stimmung.js';
 
-const STORE = 'wald-magasti-landschaft', SHADOW = { half: 27, size: 2048, distance: 45 }, NOON = 1.62;
+const STORE = 'paula-landschaft', SHADOW = { half: 27, size: 2048, distance: 45 }, NOON = 1.62;
 export const LICHT = { schatten: true, weich: true, wolkenschatten: true, ecken: true, leuchten: true, stufen: true, kontur: true, glatt: true, dunst: true };
 export const QUALITAET = {
   voll: { weich: true, wolkenschatten: true, ecken: true, leuchten: true, glatt: true, sparsam: false },
