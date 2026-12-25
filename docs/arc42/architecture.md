@@ -1,6 +1,6 @@
 # Architecture of Paula
 
-Structured after [arc42](https://arc42.org). Last updated: 2026-12-24.
+Structured after [arc42](https://arc42.org). Last updated: 2026-12-25.
 
 ## 1. Introduction and goals
 
@@ -70,8 +70,8 @@ flowchart TD
 | `start.js` | Creates renderer and game, decides from the address what is shown, runs the frame loop |
 | `kern` | Truss physics, plan of the marble run, terrain shape, save game format. Plain calculations, testable without a browser |
 | `physik` | Free rigid bodies with Rapier: balls, slats, ground, bell. No graphics, tested in Node |
-| `bewegung` | Walking, rolling, falling, and how Pip follows Paula |
-| `spiel` | Bridge game: phases, cast, blueprint, Paula's mood and gaze, translated texts |
+| `bewegung` | Walking, rolling, falling, finding the way to a tapped spot, and how Pip follows Paula |
+| `spiel` | Bridge game: phases, cast, blueprint, Paula's mood and gaze, menu, translated texts |
 | `geschichte` | The opening: script as a list of steps, player for camera, tasks, captions and voice |
 | `orte` | Places: evening forest, workshop, valley with bridge, marble run |
 | `figur` | Characters: skeleton, poses, cut parts, painting; the 3D robot |
@@ -101,7 +101,7 @@ flowchart LR
   title[Title] --> forest[Forest at dusk<br>film] --> light([Tap the light]) --> fall[Fall into the workshop] --> lamp([Tap the lamp]) --> wheel([Give Pip his wheel]) --> gear([Insert the gear]) --> lever([Pull the lever]) --> valley[Stone Age valley<br>film] --> bridge[Bridge game]
 ```
 
-If nothing happens for three seconds, a task marks what to touch. Space or Enter performs the step, so a mouse is not required. The film can be skipped up to the next task.
+If nothing happens for three seconds, a task marks what to touch. Space or Enter performs the step, so a mouse is not required. The film can be skipped up to the next task. `chapterAt` in `script.js` tells which chapter a step belongs to; the valley belongs to the last one.
 
 ### One attempt
 
@@ -142,7 +142,8 @@ flowchart LR
   build --> single[dist/paula.html]
   build --> web[dist/web]
   single -->|double-click| browser1[Browser, offline]
-  web -->|HTTPS web space| browser2[Browser] -->|service worker| offline[Installed app, offline]
+  web -->|GitHub Actions| pages[GitHub Pages]
+  pages -->|HTTPS| browser2[Browser] -->|service worker| offline[Installed app, offline]
 ```
 
 - The single file is about 14 MB and contains code, images and license texts.
@@ -155,10 +156,11 @@ flowchart LR
 - **Object numbers.** Every object writes a number into a second image. Outlines appear where the number changes; the ground and painted characters have none.
 - **Fog.** The amount depends on how much air lies between the camera and a point, averaged over height because fog is denser near the ground. So visibility only drops with distance. The amount is stored next to the object number, and outlines and dark corners fade with it. The building view uses a fixed distance, because its camera is placed artificially far away.
 - **Weather.** All outdoor materials read the same values (`klima`): wind, wetness, snow, cloud shadow, night. Changes blend smoothly.
-- **Quality.** Each effect can be switched off. "Sparsam" switches off the expensive ones and paints Paula every second frame; it is the default when WebGPU is missing.
+- **Quality.** Each effect can be switched off. There are three levels: `voll`, `sparsam` (without the expensive effects, Paula painted every second frame, 70 % of the forest) and `schnell` (also without shadows, 40 % of the forest). "Automatic" starts with `voll`, or `sparsam` when WebGPU is missing, and steps down when the device cannot keep up ([ADR 11](adr/0011-touch-first-interface.md)).
 - **Two kinds of physics.** Building snaps to a grid. The bridge keeps its own truss calculation because it explains why a beam breaks. Balls, slats and the bell are rigid bodies in Rapier, stepped 120 times a second, at most twelve balls. The two do not influence each other yet. Rapier starts when the marble run is opened for the first time.
 - **Paula and Pip.** Both are separate bodies with their own movement and weight. The player walks with Paula; Pip follows her trail, so he uses the same bridge, and stops at an edge. The bridge can break under either of them.
-- **Developer mode.** Off by default: no studio and no link to it. F2 switches it on and off, as does the button in the studio; opening the address with `#studio` switches it on, for devices without a keyboard. The browser remembers the choice.
+- **Developer mode.** Off by default: no studio and no link to it. The switch is in the menu under settings; F2 and the address `#studio` work too. The browser remembers the choice. The panels fold, and on an upright phone the studio sits below the picture.
+- **Point and click.** See [ADR 11](adr/0011-touch-first-interface.md). `?pruefung` in the address gives `werkzeuge/geraete.mjs` access to the running game.
 - **Glowing trees.** `src/orte/trees.js` holds six designs. Number 6, the blossom tree, is Paula's tree and stands above the cave; the forest mixes the others (1, 2, 3, 4, 7), so pink appears only there. Numbers 5 and 8 were dropped; the remaining numbers stay as they were. `tree-kit.js` builds a design once, merges parts with the same material and plants it any number of times, each with its own size, turn and shade. Each planting has a life value from 0 to 1: as it falls, the light retreats from the crown into the root and the leaves turn grey. The studio shows all designs under "Versuche" → "Bäume" (`?versuch=baeume`, optional `&baum=6&zeit=tag&licht=aus`).
 - **Experiments.** The marble run is a test bench for free physics. It is opened in the studio and is not part of the game.
 - **Narration.** German lines are spoken by a synthetic voice and stored as MP3 files; English shows text only. The text on screen and the spoken text must be identical, `npm test` checks this. New lines: edit `quellen/stimme/texte.json`, run `sprechen.py` on a machine with a graphics card, then `node werkzeuge/stimme.mjs`.
@@ -184,7 +186,7 @@ Measured on 2026-12-24 on a MacBook Neo (A18 Pro) in Chrome without a visible wi
 | Start from local file | works | works, with WebGPU and with WebGL 2 |
 | Reload the web app without server | works | works |
 
-No tablet or phone has been measured yet.
+No real tablet or phone has been measured yet. Simulated devices, see `npm run geraete` (Chrome, touch only, WebGL 2 except for the Edge 60, processor slowed two to four times, 2026-12-25): the whole game can be played by touch on iPhone 12, Edge 60 Neo, Fire 8 and iPad sizes. The distance between two building dots is at least 34 CSS pixels.
 
 ## 11. Risks and technical debt
 
@@ -205,5 +207,5 @@ Code and folders use German terms, as the project language is German.
 | Outfit, Schicht | Clothing set; extra layer such as a helmet |
 | Quellen | Painted originals |
 | Schnitt | Lines along which a character is cut into parts |
-| Sparsam | Economical quality level |
+| Schnell, Sparsam, Voll | Quality levels, from fast to pretty |
 | Werkzeuge | Tools |

@@ -16,11 +16,11 @@ The game needs a beginning that shows the world and gives the building tasks a r
 
 ## Deviations from huepattl-rams-design
 
-Captions use pixel lettering and gold for tasks, and marks pulse gently. Reason: they belong to the game picture, not to the interface around it. The author asked for the lettering. Buttons below the picture follow the design system.
+Captions use pixel lettering and gold for tasks, and marks pulse gently. Reason: they belong to the game picture, not to the interface around it. The author asked for the lettering. Superseded in part by [ADR 11](0011-touch-first-interface.md): the buttons are now pixel style too.
 
 ## Consequences
 
 - Changing the pace means changing numbers in one file; the studio jumps to every chapter.
 - A changed German line has to be spoken again. A test compares texts and recordings by wording, not by listening.
 - English has no voice yet.
-- License terms of the speech model and the duty to label synthetic speech must be checked before publication.
+- Checked on 2026-12-25: Qwen3-TTS is under Apache 2.0; the game says under "About the game" that voice and pictures were made with AI.

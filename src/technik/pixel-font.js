@@ -35,12 +35,15 @@ const GLYPHS = {
   8: [0, '.###. #...# #...# .###. #...# #...# .###.'], 9: [0, '.###. #...# #...# .#### ....# ....# .###.'],
   '.': [6, '#'], ',': [5, '.# .# #.'], ':': [3, '# . . #'], '!': [0, '# # # # # . #'], '?': [0, '.###. #...# ....# ...#. ..#.. ..... ..#..'],
   "'": [0, '# #'], '-': [3, '###'], '–': [3, '#####'], '…': [6, '#.#.#'], '„': [5, '.#.# .#.# #.#.'], '“': [0, '.#.# #.#. #.#.'], '”': [0, '#.#. #.#. .#.#'],
+  '%': [0, '##..# ##.#. ..#.. .#... #.##. ..##. .....'], '/': [0, '....# ...#. ...#. ..#.. .#... .#... #....'], '+': [2, '..#.. ..#.. ##### ..#.. ..#..'], '&': [0, '.##.. #..#. #.#.. .#... #.#.# #..#. .##.#'], '=': [2, '#### .... ####'],
+  '·': [3, '#'], '•': [2, '### ### ###'], '©': [0, '.#####. #.....# #..##.# #.#...# #..##.# #.....# .#####.'], '×': [2, '#...# .#.#. ..#.. .#.#. #...#'], '◀': [0, '....# ..### ##### ##### ##### ..### ....#'], '▶': [0, '#.... ###.. ##### ##### ##### ###.. #....'],
+  '☰': [0, '####### ####### ....... ####### ....... ####### #######'], '↶': [0, '..#.... .##.... ######. .##...# ..#...# ......# ..####.'], '✓': [0, '......# .....## #...##. ##.##.. .###... ..#.... .......'], _: [7, '#####'], '#': [0, '.#.#. .#.#. ##### .#.#. ##### .#.#. .#.#.'], '@': [0, '.###. #...# #.### #.#.# #.### #.... .###.'],
   '(': [0, '.# #. #. #. #. #. .#'], ')': [0, '#. .# .# .# .# .# #.'],
 };
-const SPACE = 3, UMLAUTS = { ä: 'a', ö: 'o', ü: 'u', Ä: 'A', Ö: 'O', Ü: 'U' };
+export const SPACE = 3, UMLAUTS = { ä: 'a', ö: 'o', ü: 'u', Ä: 'A', Ö: 'O', Ü: 'U' };
 export const LINE = 12;
 
-const glyphs = new Map(Object.entries(GLYPHS).map(([char, [top, drawing]]) => {
+export const glyphs = new Map(Object.entries(GLYPHS).map(([char, [top, drawing]]) => {
   const rows = drawing.split(' ');
   return [char, { w: rows[0].length, dots: rows.flatMap((row, y) => [...row].flatMap((c, x) => (c === '#' ? [[x, y + top]] : []))) }];
 }));
@@ -61,15 +64,15 @@ export function wrap(text, width) {
 }
 
 // Schreibt eine Zeile mit dunklem Rand, damit sie vor jedem Hintergrund lesbar bleibt. count begrenzt die Zeichen.
-export function drawLine(ctx, text, x, y, { scale = 1, color = '#F4F4F0', edge = '#14100E', count = Infinity } = {}) {
+export function drawLine(ctx, text, x, y, { scale = 1, color = '#F4F4F0', stripes = null, edge = '#14100E', count = Infinity } = {}) {
   const dots = [];
   let at = x;
   for (const char of [...text].slice(0, count)) {
-    if (char !== ' ') for (const [dx, dy] of glyphs.get(char)?.dots ?? []) dots.push([at + dx * scale, y + dy * scale]);
+    if (char !== ' ') for (const [dx, dy] of glyphs.get(char)?.dots ?? []) dots.push([at + dx * scale, y + dy * scale, dy]);
     at += ((char === ' ' ? SPACE : glyphs.get(char)?.w ?? 0) + 1) * scale;
   }
   ctx.fillStyle = edge;
   for (const [px, py] of dots) ctx.fillRect(px - 1, py - 1, scale + 2, scale + 2);
   ctx.fillStyle = color;
-  for (const [px, py] of dots) ctx.fillRect(px, py, scale, scale);
+  for (const [px, py, row] of dots) { if (stripes) ctx.fillStyle = stripes[Math.min(Math.max(row, 0), stripes.length - 1)]; ctx.fillRect(px, py, scale, scale); }
 }

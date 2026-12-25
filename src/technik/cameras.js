@@ -12,6 +12,14 @@ isoCamera.lookAt(0, 0, 0);
 isoCamera.updateMatrixWorld();
 const isoAxes = [0, 1].map((i) => new THREE.Vector3().setFromMatrixColumn(isoCamera.matrixWorld, i));
 
+// Hohe Bilder auf dem Handy zeigen links und rechts weniger, dafür alles größer.
+export function setAspect(aspect) {
+  Object.assign(isoCamera, { left: -halfH * aspect, right: halfH * aspect });
+  isoCamera.updateProjectionMatrix();
+  driveCamera.aspect = aspect;
+  driveCamera.updateProjectionMatrix();
+}
+
 export function fitIsoCamera(zoom = 1) {
   isoCamera.zoom = zoom;
   isoCamera.updateProjectionMatrix();

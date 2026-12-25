@@ -10,6 +10,7 @@ import { CAVE } from '../orte/forest.js';
 import { LINES, STEPS } from './script.js';
 import { createVoice } from './voice.js';
 
+export const SMALL = 800; // schmalere Bilder: Texte stehen darunter statt darin
 const FADE = .7, AFTER_LINE = 1.3, READING = 17, NEAR = .13, MARK_AFTER = 3, SPEED = 3.4, CALM = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const SOUNDS = {
   klick: () => play([[1, .5, .07], [2.7, .3, .05]], 900, .25), klack: () => play([[1, .6, .16], [1.5, .4, .3], [2.2, .2, .12]], 420, .3),
@@ -86,6 +87,7 @@ export function createStory({ stage, canvas, status, pipeline, game, places, set
   stage.addEventListener('pointerdown', (event) => {
     const task = active() && step().aufgabe;
     if (!task || event.button) return;
+    event.preventDefault();
     aim(event);
     const goal = targets[task.ziel]();
     if (task.art === 'gehen') {
@@ -153,12 +155,12 @@ export function createStory({ stage, canvas, status, pipeline, game, places, set
   }
 
   function drawCaptions(t) {
-    const { titel, satz, aufgabe, auf, ab } = step(), left = length - time, marked = aufgabe && idle >= MARK_AFTER && !walk.goal && !drag, radius = 17 + (CALM ? 0 : 2 * Math.sin(time * 4));
+    const { titel, satz, aufgabe, auf, ab } = step(), small = stage.clientWidth < SMALL, left = length - time, marked = aufgabe && idle >= MARK_AFTER && !walk.goal && !drag, radius = 17 + (CALM ? 0 : 2 * Math.sin(time * 4));
     const goal = aufgabe && onScreen(targets[aufgabe.ziel]()), start = aufgabe?.ding && onScreen(werkstatt[aufgabe.ding].position);
     const fade = auf && time < FADE ? { color: auf, amount: 1 - time / FADE } : ab && left < FADE ? { color: ab, amount: 1 - left / FADE } : null;
     captions.draw({
       title: titel && [text('titel'), text('untertitel')], text: satz && text(`satz_${satz}`), seconds: time, task: aufgabe && text(`aufgabe_${step().id}`), fade,
-      marks: marked ? [start, goal].filter(Boolean).map((place) => ({ place, radius })) : drag ? [{ place: goal, radius }] : [], path: marked && start ? [start, goal] : null,
+      marks: marked ? [start, goal].filter(Boolean).map((place) => ({ place, radius })) : drag ? [{ place: goal, radius }] : [], path: marked && start ? [start, goal] : null, small,
     });
     if (captions.text !== spoken) status.textContent = spoken = captions.text;
   }
@@ -171,8 +173,13 @@ export function createStory({ stage, canvas, status, pipeline, game, places, set
     get voiceOn() { return voice.on; },
     set voiceOn(on) { voice.on = on; onChange(); },
     skip, leave,
+    // Für die Geräteprüfung: wo auf dem Bild die Hand der Spielerin jetzt hinmuss, von 0 bis 1.
+    get hands() {
+      const { aufgabe } = step() ?? {}, places = aufgabe ? [aufgabe.ding && werkstatt[aufgabe.ding].position, targets[aufgabe.ziel]()].filter(Boolean) : [];
+      return places.map(onScreen).map(({ x, y }) => [(x + 1) / 2, (1 - y) / 2]);
+    },
     open: () => enter(0),
-    async play(id = STEPS[1].id) { await voice.prepare(); enter(STEPS.findIndex((s) => s.id === id)); },
+    async play(id = STEPS[1].id) { await voice.prepare(); index = -1; /* kein Weitergehen vom alten Platz */ enter(STEPS.findIndex((s) => s.id === id)); },
     // Leertaste und Eingabe: weiter im Film, in einer Aufgabe der nächste Handgriff.
     press() { if (step()?.aufgabe) solve(); else skip(); },
     draw(dt, seconds) {

@@ -1,12 +1,34 @@
 # Paula
 
-**Wald Magasti** is the title shown in the game; `paula` is the name of the project, the package and all technical identifiers.
+**[▶ Play in the browser](https://bjblazko.github.io/paula/)** · no account, no ads, nothing to install
 
-A browser game about building, tinkering and trying again. Paula and her round robot travel through the forest kingdom of Magasti, build bridges and see what holds. There are no monsters, no countdowns and no way to lose.
+![Title picture: a glowing forest at night with a large pink blossom tree and the title Wald Magasti in rainbow colours](docs/bilder/titel.png)
 
-The game runs entirely in the browser, without a server and without an internet connection. It is in an early state: a playable opening with narration, one valley with a bridge to build, and one workshop.
+*Wald Magasti* (Magasti Forest) is a browser game about building, tinkering and trying again. Princess Paula would rather build things than sit in the castle. When the glowing trees go dark, she finds a workshop under a root, a round robot called Pip, and a machine that travels through time. There are no monsters, no countdowns and no way to lose.
 
-## Quick start
+The game is in an early state: a playable opening with German narration, one valley with a bridge to build, in German and English. **Wald Magasti** is the title shown in the game; `paula` is the name of the project.
+
+| Build a bridge and see which beams carry the load | On the phone |
+|---|---|
+| ![Paula and Pip have crossed a wooden bridge over a river](docs/bilder/bruecke.png) | ![The bridge valley on an upright phone](docs/bilder/handy.png) |
+
+| The workshop | The menu |
+|---|---|
+| ![A cosy workshop with a time machine, tools and Pip the robot](docs/bilder/werkstatt.png) | ![Rainbow-coloured pixel menu](docs/bilder/menue.png) |
+
+## How to play
+
+| You want to | Do this |
+|---|---|
+| Follow the story | Tap what the golden ring marks, or drag it to its place |
+| Build | Drag from dot to dot for a beam, tap a beam to remove it, then press "Go" |
+| Walk | Tap the ground. Hold to keep leading Paula. Arrow keys or WASD work too. |
+| Go back a chapter | ◀ and ▶ above the picture. You can keep your bridge or reset everything. |
+| Change language, voice, picture, weather | Menu, Settings |
+
+It is made for current browsers on computers, tablets and phones. So far it has been tested in Chrome, including simulated phones and tablets, but not yet in Safari or on real devices. Once opened, it also works offline; "Add to Home Screen" installs it. [One single file](https://bjblazko.github.io/paula/paula.html) (14 MB) can be saved and started by double-click.
+
+## Development
 
 Requires Node.js, Python 3 and, only for rebuilding images, `ffmpeg`.
 
@@ -15,6 +37,7 @@ npm ci          # installs the two dependencies, three.js and Rapier
 npm start       # http://127.0.0.1:8123
 npm test
 npm run bauen   # writes the distributable versions to dist/
+npm run geraete # plays the game by touch on simulated phones and tablets (needs Google Chrome and npm start)
 ```
 
 | Result of `npm run bauen` | Use |
@@ -22,13 +45,15 @@ npm run bauen   # writes the distributable versions to dist/
 | `dist/paula.html` | One self-contained file. Double-click to play, no server needed. |
 | `dist/web/` | The same game as an installable web app (PWA). Needs HTTPS web space once, then works offline. |
 
+Every push to `main` is tested and published on GitHub Pages by `.github/workflows/seite.yml`.
+
 ## Studio
 
-The studio is the built-in developer mode. It is off by default, so players see only the game. **F2** switches it on and off; `#studio` in the address switches it on as well.
+The studio is the built-in developer mode. It is off by default, so players see only the game. The switch is in the menu under Settings; **F2** and `#studio` in the address work too. It also works on phones.
 
 | Area | Address | What it does |
 |---|---|---|
-| Game | `#studio` | Play with live statistics, all light and weather switches, save files |
+| Game | `#studio` | Play with live statistics, any step of the story, experiments, all light and weather controls |
 | Character | `#studio/figur` | Turn a character freely; movements, emotions, outfits, lamp |
 | Landscape | `#studio/landschaft` | Look around freely; place, time of day, weather, effects |
 
@@ -70,6 +95,12 @@ flowchart TD
 
 The game speaks German and English. The studio is a tool for the author and is German only. Documentation is in English.
 
+## Privacy
+
+The game sends nothing. Saved games and settings stay in the browser. The website is hosted on GitHub Pages, so GitHub receives the IP address of visitors. Details are in the game under Menu, About the game. [Imprint](https://huepattl.de/impressum)
+
 ## License
 
-Not decided yet; an open source license is planned. three.js is used under the MIT license, Rapier (physics) under Apache 2.0. Both texts are included in every build.
+- **Code:** [Apache License 2.0](LICENSE)
+- **Pictures, voice and the character Paula:** all rights reserved, see [LICENSE-ASSETS.md](LICENSE-ASSETS.md). They were made with the help of AI.
+- **Libraries:** three.js (MIT), Rapier (Apache 2.0) and the Rust libraries inside it. All texts are in the game under Menu, About the game, and in `LICENSES.txt` of the web app.

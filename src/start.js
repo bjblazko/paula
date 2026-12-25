@@ -1,32 +1,36 @@
 // Startet die App: ein Spiel, dazu das Studio mit drei Bereichen. Der Teil hinter # in der Adresse bestimmt, was zu sehen ist.
 import './umzug.js';
 import * as THREE from 'three/webgpu';
-import { loadSettings, saveSettings } from './landschaft/wetter.js';
+import { easeQuality, loadSettings, saveSettings, setQuality } from './landschaft/wetter.js';
 import { REGLER, WETTER } from './landschaft/stimmung.js';
-import { CHAPTERS } from './geschichte/script.js';
-import { createStory } from './geschichte/story.js';
+import { chapterAt, CHAPTERS, STEPS } from './geschichte/script.js';
+import { createStory, SMALL } from './geschichte/story.js';
 import { createForest } from './orte/forest.js';
 import { createWorkshop } from './orte/workshop.js';
 import { createBridgeGame } from './spiel/bridge-game.js';
+import { createMenu } from './spiel/menu.js';
+import { setPlanSize } from './spiel/plan-tools.js';
+import { text } from './spiel/texts.js';
 import { SLOTS } from './studio/figure-panel.js';
 import { createFigureStudio } from './studio/figure-studio.js';
 import { buildControls } from './studio/landscape-panel.js';
 import { createLookAround } from './studio/look-around.js';
-import { buildSavePanel } from './studio/save-panel.js';
 import { buildLab, buildStoryPanel } from './studio/story-panel.js';
 import { TREE_DESIGNS } from './orte/trees.js';
 import { createTreeShow } from './studio/tree-show.js';
 import { createStats } from './studio/stats.js';
+import { setAspect } from './technik/cameras.js';
 import { GRID, setLightSteps } from './technik/look.js';
 import { createPipeline } from './technik/pipeline.js';
+import { createTempoWatch } from './technik/tempo.js';
 
-const ORTE = { tal: 'Tal', werkstatt: 'Werkstatt' }, HOURS_PER_SECOND = .4;
-const $ = (id) => document.getElementById(id), params = new URLSearchParams(location.search), stage = document.querySelector('.stage');
+const ORTE = { tal: 'Tal', werkstatt: 'Werkstatt' }, HOURS_PER_SECOND = .4, FILM = GRID.w / GRID.h, TALL = .7;
+const $ = (id) => document.getElementById(id), params = new URLSearchParams(location.search), stage = document.querySelector('.stage'), cell = document.querySelector('.platz');
 
 // Aus der Adresse: ?stunde=17&ecken=aus. Solche Testwerte werden erst gespeichert, wenn man im Studio etwas ändert.
 function applyLink(settings) {
   for (const key of REGLER) if (params.get('wetter') in WETTER) settings[key] = WETTER[params.get('wetter')][key];
-  for (const [key, value] of params) if (key in settings) settings[key] = typeof settings[key] === 'boolean' ? value === 'an' : key === 'wetter' ? value : +value;
+  for (const [key, value] of params) if (key in settings) settings[key] = typeof settings[key] === 'boolean' ? value === 'an' : typeof settings[key] === 'string' ? value : +value;
 }
 function readRoute() {
   const [studio, area = 'spiel'] = location.hash.slice(1).split('/');
@@ -41,11 +45,13 @@ const devMode = {
 };
 
 async function start() {
+  $('note').textContent = text('loading');
   const pipeline = await createPipeline($('world')), settings = loadSettings(pipeline.isWebGPU), view = { ablauf: false };
   applyLink(settings);
+  if (params.has('qualitaet')) setQuality(settings, settings.qualitaet, pipeline.isWebGPU);
   const workshop = createWorkshop(), game = await createBridgeGame({ pipeline, stage, settings, params, workshop });
   const story = createStory({ stage, canvas: $('film'), status: $('erzaehlt'), pipeline, game, settings, places: { wald: createForest(settings), werkstatt: workshop }, onChange: () => showBars() });
-  let route = readRoute(), figures = null, figureEnd = null;
+  let route = readRoute(), figures = null, figureEnd = null, gridWidth = GRID.w;
   const number = (key) => (params.has(key) ? { [key]: +params.get(key) } : {});
   const lookAround = createLookAround($('world'), () => route.area === 'landschaft' && game.ort === 'tal', { ...number('turn'), ...number('tilt'), ...number('distance') });
 
@@ -56,16 +62,22 @@ async function start() {
     setLightSteps(settings.stufen);
     $('app').classList.toggle('free', free || route.area === 'figur');
     $('hinweis').hidden = !free && route.area !== 'figur';
-    if (free) $('hinweis').textContent = 'Ziehen zum Umsehen, Mausrad für den Abstand';
+    if (free) $('hinweis').textContent = 'Ziehen zum Umsehen, Mausrad oder zwei Finger für den Abstand';
     if (route.area === 'figur') figures?.showHint();
     fitGrid();
   }
   function fitGrid() {
-    const { width, height } = stage.getBoundingClientRect();
-    if (route.area !== 'landschaft' || game.ort !== 'tal' || !width || !height) { pipeline.setGrid(GRID); return; }
-    const w = Math.round(GRID.h * width / height / 2) * 2;
-    pipeline.setGrid({ w, h: GRID.h });
-    lookAround.setAspect(w / GRID.h);
+    const { width, height } = cell.getBoundingClientRect();
+    if (!width || !height || route.area === 'figur') return;
+    const looking = route.area === 'landschaft' && game.ort === 'tal', building = route.area === 'spiel' && !story.active && !show.open && game.building;
+    const wide = looking ? width / height : building ? THREE.MathUtils.clamp(width / height, TALL, FILM) : FILM, w = Math.round(GRID.h * wide / 2) * 2, aspect = w / GRID.h;
+    stage.style.setProperty('--form', aspect);
+    if (w !== gridWidth) pipeline.setGrid({ w: gridWidth = w, h: GRID.h });
+    if (looking) { lookAround.setAspect(aspect); return; }
+    setAspect(aspect);
+    setPlanSize(aspect, Math.min(height, width / aspect));
+    $('overlay').setAttribute('viewBox', `0 0 ${900 * aspect} 900`);
+    $('app').classList.toggle('kleines-bild', stage.clientWidth < SMALL);
   }
 
   // Die Figurenbühne lädt erst, wenn man sie öffnet.
@@ -79,36 +91,55 @@ async function start() {
   }
 
   const stats = createStats($('messwerte'), pipeline);
-  const controls = buildControls($('welt'), { settings, view, orte: ORTE, place: { get: () => game.ort, set: (ort) => { game.ort = ort; } }, onChange: () => { apply(); saveSettings(settings); } });
-  buildSavePanel($('spielstand'), game, () => { apply(); controls.refresh(); });
-
-  buildStoryPanel($('geschichte'), CHAPTERS, (id) => { show.open = false; lab.refresh(); story.play(id); });
+  const controls = buildControls({ world: $('welt'), effects: $('effekte') }, { settings, view, orte: ORTE, place: { get: () => game.ort, set: (ort) => { game.ort = ort; } }, onChange: () => { apply(); saveSettings(settings); } });
+  buildStoryPanel($('geschichte'), STEPS.map(({ id }) => id), (id) => { show.open = false; lab.refresh(); story.play(id); });
   // Die Baumschau entsteht erst, wenn man sie öffnet.
   let gallery = null;
   const wantedTree = +params.get('baum');
   const show = { open: false, state: { number: TREE_DESIGNS.some(({ number }) => number === wantedTree) ? wantedTree : 0, on: params.get('licht') !== 'aus', day: params.get('zeit') === 'tag' }, designs: TREE_DESIGNS };
   const lab = buildLab($('versuche'), { game, show, onChange(act) { if (story.active) story.leave(); act(); apply(); controls.refresh(); showBars(); } });
+  const tempo = createTempoWatch(), changed = () => { apply(); controls.refresh(); saveSettings(settings); };
+  const menu = createMenu({
+    chapters: CHAPTERS, game, getChapter: () => (route.area === 'spiel' && story.active ? chapterAt(story.step) : chapterAt(null)), onToggle: () => showBars(),
+    onJump(id, reset) {
+      const next = id ?? story.step; // ohne Kapitel geht ein laufender Film mit seinem Schritt weiter
+      if (reset) game.reset(); else game.home();
+      if (next) { show.open = false; lab.refresh(); story.play(next); }
+    },
+    getValue: (key) => settings[key],
+    setValue(key, value) {
+      if (key === 'qualitaet') { setQuality(settings, value, pipeline.isWebGPU); tempo.restart(); }
+      else if (key === 'stunde') settings.stunde = +value;
+      else Object.assign(settings, { wetter: value }, Object.fromEntries(REGLER.map((name) => [name, WETTER[value][name]])));
+      changed();
+    },
+  });
   function drawTrees(dt) { gallery ??= createTreeShow({ pipeline, settings }); Object.assign(gallery.state, show.state); gallery.draw(dt); }
 
   // Die Leiste unter dem Bild gehört entweder dem Titel, dem Film oder dem Bauen.
   function showBars() {
     const playing = route.area === 'spiel' && !show.open, telling = playing && story.active;
+    tempo.restart();
     $('spielleiste').hidden = $('note').hidden = !playing || story.active;
+    $('erzaehlt').hidden = !telling;
     $('titelleiste').hidden = !telling || story.step !== 'titel';
     $('filmleiste').hidden = !telling || story.step === 'titel';
     $('skip').disabled = !story.isFilm;
+    $('kapitelnav').hidden = !playing || (telling && story.step === 'titel');
+    menu.refresh();
+    fitGrid();
     for (const button of document.querySelectorAll('[data-stimme]')) button.setAttribute('aria-pressed', (button.dataset.stimme === 'an') === story.voiceOn);
     $('film').hidden = !telling;
     $('overlay').toggleAttribute('hidden', !playing || story.active);
     stage.classList.toggle('telling', telling);
-    game.setActive(playing && !story.active);
+    game.setActive(playing && !story.active && !menu.open);
   }
   $('begin').addEventListener('click', () => story.play());
   $('valley').addEventListener('click', () => story.leave());
   $('skip').addEventListener('click', () => story.skip());
   for (const button of document.querySelectorAll('[data-stimme]')) button.addEventListener('click', () => { story.voiceOn = button.dataset.stimme === 'an'; });
   addEventListener('keydown', (event) => {
-    if (!story.active || route.area !== 'spiel' || event.repeat || event.target.closest?.('button, a, input') || !['Enter', 'Space'].includes(event.code)) return;
+    if (!story.active || menu.open || route.area !== 'spiel' || event.repeat || event.target.closest?.('button, a, input') || !['Enter', 'Space'].includes(event.code)) return;
     event.preventDefault();
     if (story.step === 'titel') story.play(); else story.press();
   });
@@ -122,9 +153,8 @@ async function start() {
     $('studio-link').hidden = studio || !devMode.on;
     $('world').hidden = onFigure;
     $('figure').hidden = !onFigure;
-    $('figurenfeld').hidden = !onFigure;
-    $('welt').hidden = onFigure;
-    $('spielstand').hidden = $('versuche').hidden = $('geschichte').hidden = area !== 'spiel';
+    for (const part of $('studio').querySelectorAll('details')) part.hidden = !part.dataset.bereich.split(' ').includes(area);
+    for (const button of document.querySelectorAll('[data-entwicklung]')) button.setAttribute('aria-pressed', (button.dataset.entwicklung === 'an') === devMode.on);
     for (const link of $('studio').querySelectorAll('nav a')) if (link.hash === (area === 'spiel' ? '#studio' : `#studio/${area}`)) link.setAttribute('aria-current', 'page'); else link.removeAttribute('aria-current');
     showBars();
     if (onFigure && !figureEnd) openFigure('paula');
@@ -139,15 +169,17 @@ async function start() {
   }
   addEventListener('hashchange', follow);
   addEventListener('keydown', (event) => { if (event.key === 'F2') { event.preventDefault(); setDevMode(!devMode.on); } });
-  $('dev-off').addEventListener('click', () => setDevMode(false));
-  new ResizeObserver(fitGrid).observe(stage);
+  for (const button of document.querySelectorAll('[data-entwicklung]')) button.addEventListener('click', () => setDevMode(button.dataset.entwicklung === 'an'));
+  new ResizeObserver(fitGrid).observe(cell);
   follow();
   // Wer gezielt einen Ort, einen Bau oder das Studio aufruft, landet gleich dort.
   if (params.get('versuch') === 'baeume') { show.open = true; lab.refresh(); showBars(); } else if (params.has('szene')) story.play(params.get('szene')); else if (!route.studio && !['ort', 'bau', 'baustelle', 'kamera', 'start'].some((key) => params.has(key))) story.open();
 
+  if (params.has('pruefung')) globalThis.paula = { story, game, settings, tempo }; // für werkzeuge/geraete.mjs
   let last = performance.now();
   pipeline.renderer.setAnimationLoop((now) => {
-    const began = performance.now(), dt = THREE.MathUtils.clamp((now - last) / 1000, 0, .05), onFigure = route.area === 'figur';
+    const began = performance.now(), passed = (now - last) / 1000, dt = menu.open ? 0 : THREE.MathUtils.clamp(passed, 0, .05), onFigure = route.area === 'figur';
+    if (!onFigure && !menu.open && tempo.count(passed) && easeQuality(settings)) changed();
     last = now;
     pipeline.renderer.info.reset();
     if (onFigure) figures?.draw(now);

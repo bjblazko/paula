@@ -90,6 +90,7 @@ function plant(geometry, material, places, castShadow, cards = [new THREE.Matrix
   geometry.setAttribute('site', new THREE.InstancedBufferAttribute(sites, 4));
   if (facing) geometry.setAttribute('outward', new THREE.InstancedBufferAttribute(facing, 3));
   Object.assign(planted, { castShadow, receiveShadow: true, frustumCulled: false });
+  planted.userData.perTree = cards.length;
   return planted;
 }
 
@@ -126,7 +127,12 @@ export function createGrove({ build, aura }, spots, halo = .3) {
   }
   for (const [material, parts] of solids) object.add(plant(melt(parts), material, places, parts[0].castShadow));
   object.add(createHalos(places, kit.life, aura, halo));
-  return { object, setLife(life) { kit.life.value = life; } };
+  return {
+    object,
+    setLife(life) { kit.life.value = life; },
+    // Zeichnet nur den ersten Teil der Plätze.
+    setShare(share) { const trees = Math.ceil(places.length * share); for (const part of object.children) part.count = trees * (part.userData.perTree ?? 1); },
+  };
 }
 
 // Ein einzelner Baum, der auch den Boden beleuchtet.

@@ -32,17 +32,17 @@ function collect(path, modules = new Map()) {
 
 const filesIn = (folder) => readdirSync(join(ROOT, folder), { recursive: true, withFileTypes: true }).filter((f) => f.isFile() && TYPES[extname(f.name)]).map((f) => relative(ROOT, join(f.parentPath, f.name)));
 
-function singleFile(licenses) {
+function singleFile() {
   const modules = Object.fromEntries([...collect(ENTRY)].map(([path, source]) => [`#${path}`, dataUrl('text/javascript;charset=utf-8', source)]));
   const files = Object.fromEntries(filesIn('assets').filter((path) => !path.startsWith(APP)).map((path) => [path, dataUrl(TYPES[extname(path)], readFileSync(join(ROOT, path)))]));
   const swap = (html, pattern, text) => { if (!pattern.test(html)) throw new Error(`Nicht gefunden: ${pattern}`); return html.replace(pattern, () => text); };
-  let html = swap(page, /<link rel="stylesheet"[^>]*>/, `<style>\n${read('style.css')}</style>`);
-  html = swap(html, /<script type="importmap">[\s\S]*?<\/script>/, `<script type="text/plain" id="lizenzen">\n${licenses}</script>\n<script type="importmap">${JSON.stringify({ imports: modules })}</script>\n<script>globalThis.EINGEBETTET = ${JSON.stringify(files)};</script>`);
+  let html = swap(page, /<link rel="stylesheet"[^>]*>/, `<style>\n${read('style.css').replace(/url\((assets\/[^)]+)\)/g, (_, path) => `url(${dataUrl('font/ttf', readFileSync(join(ROOT, path)))})`)}</style>`);
+  html = swap(html, /<script type="importmap">[\s\S]*?<\/script>/, `<!--\n${read('NOTICE')}Libraries: see Menu, About the game.\n-->\n<script type="importmap">${JSON.stringify({ imports: modules })}</script>\n<script>globalThis.EINGEBETTET = ${JSON.stringify(files)};</script>`);
   return swap(html, /<script type="module" src="src\/start.js"><\/script>/, `<script type="module">import '#${ENTRY}';</script>`);
 }
 
 const MANIFEST = {
-  name: 'Wald Magasti', short_name: 'Wald Magasti', start_url: './', scope: './', display: 'standalone', background_color: '#161718', theme_color: '#161718',
+  name: 'Wald Magasti', short_name: 'Wald Magasti', start_url: './', scope: './', display: 'standalone', background_color: '#1b1464', theme_color: '#1b1464',
   icons: [192, 512].map((size) => ({ src: `symbol-${size}.png`, sizes: `${size}x${size}`, type: 'image/png' })),
 };
 const worker = (version) => `// Hält das Spiel auf dem Gerät, damit es ohne Internet startet. Eine neue Fassung bringt einen neuen Namen mit.
@@ -52,9 +52,10 @@ addEventListener('activate', (event) => event.waitUntil(caches.keys().then((name
 addEventListener('fetch', (event) => { if (event.request.method === 'GET') event.respondWith(caches.match(event.request, { ignoreSearch: true }).then((hit) => hit ?? fetch(event.request))); });
 `;
 
-const LIBRARIES = { 'three.js': 'node_modules/three', 'Rapier (@dimforge/rapier3d-compat)': 'node_modules/@dimforge/rapier3d-compat' };
-const licenses = Object.entries(LIBRARIES).map(([name, folder]) => `${name} ${JSON.parse(read(`${folder}/package.json`)).version}\n${read(`${folder}/LICENSE`)}`).join('\n\n');
-const html = singleFile(licenses), version = createHash('sha256').update(html).digest('hex').slice(0, 12), web = join(DIST, 'web');
+// Gesammelt von werkzeuge/lizenzen.mjs.
+const { entries, texts } = JSON.parse(read('assets/lizenzen.json'));
+const licenses = `${read('NOTICE')}\n${read('LICENSE')}\n${entries.map(({ name, version, license, home, text }) => `${'='.repeat(72)}\n${name} ${version}\n${license}, ${home}\n\n${texts[text]}`).join('\n\n')}\n`;
+const html = singleFile(), version = createHash('sha256').update(html).digest('hex').slice(0, 12), web = join(DIST, 'web');
 rmSync(DIST, { recursive: true, force: true });
 mkdirSync(web, { recursive: true });
 writeFileSync(join(DIST, 'paula.html'), html);

@@ -15,7 +15,7 @@ export function createGaze(stage) {
   function towards(target, sprite, camera) {
     if (!target) return STRAIGHT;
     const head = sprite.position.clone().add(new THREE.Vector3(0, HEAD, 0)).project(camera);
-    return { x: clamp((target.x - head.x) * 16 / 9), y: clamp(head.y - target.y) };
+    return { x: clamp((target.x - head.x) * stage.clientWidth / stage.clientHeight), y: clamp(head.y - target.y) };
   }
 
   return {

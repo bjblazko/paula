@@ -13,7 +13,7 @@ function countVertices(scene) {
 export function createStats(root, { renderer, isWebGPU }) {
   const cells = {}, list = element('dl', { className: 'stats' });
   for (const [key, label] of Object.entries(ROWS)) list.append(element('dt', { textContent: label }), cells[key] = element('dd'));
-  root.append(element('h2', { textContent: 'Messwerte' }), list);
+  root.append(list);
   let since = performance.now(), last = since, frames = 0, busy = 0, worst = 0;
 
   return {

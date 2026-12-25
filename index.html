@@ -1,7 +1,8 @@
 <!doctype html>
 <html lang="de">
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1b1464">
 <title>Wald Magasti</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="style.css">
@@ -16,36 +17,102 @@
 </script>
 <div id="app">
   <main>
-    <div class="stage">
-      <canvas id="world" tabindex="0" role="img" data-label="scene"></canvas>
-      <svg id="overlay" viewBox="0 0 1600 900" aria-hidden="true"><g id="plan"></g></svg>
-      <canvas id="film" aria-hidden="true" hidden></canvas>
-      <canvas id="figure" tabindex="0" role="img" aria-label="Figur auf der Bühne. Ziehen oder Pfeiltasten drehen sie." hidden></canvas>
+    <header id="kopf">
+      <button id="menue-auf" data-label="menu"><span aria-hidden="true">☰</span> <span class="wort" data-text="menu"></span></button>
+      <nav id="kapitelnav" data-label="chapters">
+        <button id="zurueck" data-label="previousChapter">◀</button>
+        <span id="kapitelname"></span>
+        <button id="vor" data-label="nextChapter">▶</button>
+      </nav>
+      <a href="#studio" id="studio-link">Studio</a>
+    </header>
+    <div class="platz">
+      <div class="stage">
+        <canvas id="world" tabindex="0" role="img" data-label="scene"></canvas>
+        <svg id="overlay" viewBox="0 0 1600 900" aria-hidden="true"><g id="plan"></g></svg>
+        <canvas id="film" aria-hidden="true" hidden></canvas>
+        <canvas id="figure" tabindex="0" role="img" aria-label="Figur auf der Bühne. Ziehen oder Pfeiltasten drehen sie." hidden></canvas>
+        <p id="hinweis" hidden></p>
+      </div>
+    </div>
+    <div id="sprechblase">
       <p id="note" role="status">…</p>
       <p id="erzaehlt" role="status"></p>
-      <p id="hinweis" hidden></p>
     </div>
     <div class="bar" id="titelleiste" hidden>
-      <div class="actions"><button id="begin" class="primary" data-text="begin"></button><button id="valley" data-text="toValley"></button></div>
-      <div role="group" aria-labelledby="l6"><span id="l6" data-text="language"></span><div class="segments">
-        <button data-option="sprache" data-value="de" lang="de">Deutsch</button><button data-option="sprache" data-value="en" lang="en">English</button></div></div>
+      <button id="begin" class="orange" data-text="begin"></button><button id="valley" class="blau" data-text="toValley"></button>
     </div>
     <div class="bar" id="filmleiste" hidden>
-      <div class="actions"><button id="skip" data-text="skip"></button></div>
-      <div role="group" aria-labelledby="l7"><span id="l7" data-text="voice"></span><div class="segments">
-        <button data-stimme="an" data-text="on"></button><button data-stimme="aus" data-text="off"></button></div></div>
+      <button id="skip" class="blau" data-text="skip"></button>
     </div>
     <div class="bar" id="spielleiste">
-      <div class="actions"><button id="go" class="primary" data-text="drive"></button><button id="undo" data-text="undo"></button><button id="example" data-text="example"></button></div>
-      <div role="group" aria-labelledby="l2" id="kamerawahl"><span id="l2" data-text="camera"></span><div class="segments">
-        <button data-option="kamera" data-value="bau" data-text="cameraBuild"></button><button data-option="kamera" data-value="fahrt" data-text="cameraDrive"></button></div></div>
-      <div role="group" aria-labelledby="l4" id="kraeftewahl"><span id="l4" data-text="forces"></span><div class="segments">
-        <button data-option="kraefte" data-value="an" data-text="on"></button><button data-option="kraefte" data-value="aus" data-text="off"></button></div></div>
-      <div role="group" aria-labelledby="l5"><span id="l5" data-text="language"></span><div class="segments">
-        <button data-option="sprache" data-value="de" lang="de">Deutsch</button><button data-option="sprache" data-value="en" lang="en">English</button></div></div>
-      <p><a href="#studio" id="studio-link">Studio</a></p>
+      <button id="go" class="orange"></button>
+      <button id="undo" class="blau" data-label="undo"><span class="wort" data-text="undo"></span><span class="zeichen" aria-hidden="true">↶</span></button>
+      <button id="example" class="blau" data-text="example"></button>
+      <div role="group" class="segments" id="kamerawahl" data-label="camera">
+        <button data-option="kamera" data-value="bau" data-text="cameraBuild"></button><button data-option="kamera" data-value="fahrt" data-text="cameraDrive"></button></div>
     </div>
   </main>
+  <dialog id="menue" aria-labelledby="menue-titel">
+    <div class="regenbogen" aria-hidden="true"></div>
+    <div class="menuekopf"><button data-seite="haupt" id="menue-zurueck" data-label="back">◀</button><h1 id="menue-titel"></h1><button data-schliessen data-label="close">×</button></div>
+    <div class="seite" id="seite-haupt">
+      <button data-schliessen data-text="resume"></button>
+      <button data-seite="kapitel" data-text="chapters"></button>
+      <button data-seite="einstellungen" data-text="settings"></button>
+      <button data-seite="spielstand" data-text="savegame"></button>
+      <button data-seite="info" data-text="about"></button>
+    </div>
+    <div class="seite" id="seite-kapitel"></div>
+    <div class="seite" id="seite-sprung">
+      <p data-text="jumpHint"></p>
+      <button id="sprung-behalten" data-text="jumpKeep"></button>
+      <button id="sprung-neu" data-text="jumpReset"></button>
+      <button data-schliessen data-text="cancel"></button>
+    </div>
+    <div class="seite" id="seite-einstellungen">
+      <fieldset><legend data-text="language"></legend><div class="segments">
+        <button data-option="sprache" data-value="de" lang="de">Deutsch</button><button data-option="sprache" data-value="en" lang="en">English</button></div></fieldset>
+      <fieldset><legend data-text="voice"></legend><div class="segments">
+        <button data-stimme="an" data-text="on"></button><button data-stimme="aus" data-text="off"></button></div></fieldset>
+      <fieldset><legend data-text="quality"></legend><div class="segments">
+        <button data-wahl="qualitaet" data-value="auto" data-text="qualityAuto"></button><button data-wahl="qualitaet" data-value="voll" data-text="qualityHigh"></button><button data-wahl="qualitaet" data-value="schnell" data-text="qualityFast"></button></div></fieldset>
+      <fieldset><legend data-text="camera"></legend><div class="segments">
+        <button data-option="kamera" data-value="bau" data-text="cameraBuild"></button><button data-option="kamera" data-value="fahrt" data-text="cameraDrive"></button></div></fieldset>
+      <fieldset><legend data-text="forces"></legend><div class="segments">
+        <button data-option="kraefte" data-value="an" data-text="on"></button><button data-option="kraefte" data-value="aus" data-text="off"></button></div></fieldset>
+      <fieldset><legend data-text="daytime"></legend><div class="segments">
+        <button data-wahl="stunde" data-value="6.8" data-text="morning"></button><button data-wahl="stunde" data-value="12" data-text="noon"></button><button data-wahl="stunde" data-value="17.4" data-text="evening"></button><button data-wahl="stunde" data-value="23" data-text="night"></button></div></fieldset>
+      <fieldset><legend data-text="weather"></legend><div class="segments">
+        <button data-wahl="wetter" data-value="sonnig" data-text="sunny"></button><button data-wahl="wetter" data-value="wolkig" data-text="cloudy"></button><button data-wahl="wetter" data-value="regen" data-text="rain"></button><button data-wahl="wetter" data-value="gewitter" data-text="storm"></button><button data-wahl="wetter" data-value="nebel" data-text="fog"></button><button data-wahl="wetter" data-value="schnee" data-text="snow"></button></div></fieldset>
+      <fieldset><legend data-text="devMode"></legend><div class="segments">
+        <button data-entwicklung="an" data-text="on"></button><button data-entwicklung="aus" data-text="off"></button></div></fieldset>
+    </div>
+    <div class="seite" id="seite-spielstand">
+      <p id="stand-meldung" role="status"></p>
+      <button id="stand-sichern" data-text="saveToFile"></button>
+      <button id="stand-laden" data-text="loadFromFile"></button>
+      <button id="stand-neu" data-text="resetAll"></button>
+      <input type="file" id="stand-datei" accept=".json,application/json" hidden>
+    </div>
+    <div class="seite lesen" id="seite-info">
+      <p data-text="aboutGame"></p>
+      <p data-text="aboutMade"></p>
+      <h2 data-text="privacy"></h2>
+      <p data-text="privacyLocal"></p>
+      <p data-text="privacyHost"></p>
+      <h2 data-text="legal"></h2>
+      <p data-text="aboutLicense"></p>
+      <ul>
+        <li><a href="https://huepattl.de/impressum" target="_blank" rel="noopener" data-text="imprint"></a></li>
+        <li><a href="https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement" target="_blank" rel="noopener" data-text="githubPrivacy"></a></li>
+        <li><a href="https://github.com/bjblazko/paula" target="_blank" rel="noopener" data-text="sourceCode"></a></li>
+      </ul>
+      <h2 data-text="thanks"></h2>
+      <p data-text="thanksHint"></p>
+      <div id="lizenzliste"></div>
+    </div>
+  </dialog>
   <aside id="studio" class="panel" aria-label="Studio" hidden>
     <nav aria-label="Bereiche">
       <a href="#studio">Spiel</a>
@@ -53,22 +120,15 @@
       <a href="#studio/landschaft">Landschaft</a>
       <a href="#">Schließen</a>
     </nav>
-    <p>Für Testspiele ausschalten, dann ist nur das Spiel zu sehen. F2 schaltet wieder ein.</p>
-    <div class="choices"><button type="button" id="dev-off">Entwicklermodus ausschalten</button></div>
-    <div id="messwerte"></div>
-    <div id="geschichte"></div>
-    <div id="versuche"></div>
-    <div id="spielstand"></div>
-    <div id="welt"></div>
-    <div id="figurenfeld">
-      <div id="figurwahl"></div>
-      <div id="auswahl"></div>
-      <div id="ansicht"></div>
-      <div id="licht"></div>
-      <div id="lampe" class="sliders" hidden></div>
-      <div id="bild"></div>
-      <div id="kleidung"></div>
-    </div>
+    <details data-bereich="spiel landschaft"><summary>Messwerte</summary><div id="messwerte"></div></details>
+    <details data-bereich="spiel" open><summary>Geschichte</summary><div id="geschichte"></div></details>
+    <details data-bereich="spiel"><summary>Versuche</summary><div id="versuche"></div></details>
+    <details data-bereich="spiel landschaft"><summary>Ort und Wetter</summary><div id="welt"></div></details>
+    <details data-bereich="spiel landschaft"><summary>Licht und Bild</summary><div id="effekte"></div></details>
+    <details data-bereich="figur" open><summary>Figur und Bewegung</summary><div id="figurwahl"></div><div id="auswahl"></div></details>
+    <details data-bereich="figur"><summary>Kleidung</summary><div id="kleidung"></div></details>
+    <details data-bereich="figur"><summary>Licht</summary><div id="licht"></div><div id="lampe" class="sliders" hidden></div></details>
+    <details data-bereich="figur"><summary>Größe und Bild</summary><div id="ansicht"></div><div id="bild"></div></details>
   </aside>
 </div>
 <script type="module" src="src/start.js"></script>

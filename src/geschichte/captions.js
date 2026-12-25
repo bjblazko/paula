@@ -2,7 +2,7 @@
 import { drawLine, LINE, textWidth, wrap } from '../technik/pixel-font.js';
 
 const W = 480, H = 270, MARGIN = 14, WIDE = 330, PAD = 7, LETTERS = 34; // Buchstaben je Sekunde
-const PAPER = 'rgba(20, 16, 14, .86)', LIGHT = '#F4F4F0', GOLD = '#FFD27A';
+const PAPER = 'rgba(20, 16, 14, .86)', LIGHT = '#F4F4F0', GOLD = '#FFD27A', RAINBOW = ['#FF5A5F', '#FF9F1C', '#FFE14D', '#5FE36B', '#3FD8E8', '#6C8CFF', '#D36BFF'];
 
 export function createCaptions(canvas) {
   Object.assign(canvas, { width: W, height: H });
@@ -26,7 +26,8 @@ export function createCaptions(canvas) {
 
   return {
     // Positionen liegen zwischen -1 und 1 wie auf der Grafikkarte. fade: { color, amount }.
-    draw({ title, text, seconds, task, marks = [], path, fade }) {
+    // small: Das Bild ist zu klein für Schrift, die Seite zeigt den Text darunter.
+    draw({ title, text, seconds, task, marks = [], path, fade, small }) {
       ctx.clearRect(0, 0, W, H);
       const at = ({ x, y }) => [(x + 1) / 2 * W, (1 - y) / 2 * H];
       if (path) {
@@ -35,9 +36,9 @@ export function createCaptions(canvas) {
       }
       for (const { place, radius } of marks) ring(...at(place), radius);
       if (fade?.amount > 0) { ctx.globalAlpha = Math.min(fade.amount, 1); ctx.fillStyle = fade.color; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; }
-      if (title) for (const [line, y, scale, color] of [[title[0], 60, 4, GOLD], [title[1], 104, 2, LIGHT]]) drawLine(ctx, line, Math.round((W - textWidth(line) * scale) / 2), y, { scale, color });
-      if (text) box(text, { count: Math.floor(seconds * LETTERS) });
-      if (task) box(task, { color: GOLD });
+      if (title) for (const [line, y, scale, stripes] of [[title[0], 52, 6, RAINBOW], [title[1], 108, 2, null]]) drawLine(ctx, line, Math.round((W - textWidth(line) * scale) / 2), y, { scale, color: LIGHT, stripes });
+      if (text && !small) box(text, { count: Math.floor(seconds * LETTERS) });
+      if (task && !small) box(task, { color: GOLD });
       shown = task ?? text ?? '';
     },
     get text() { return shown; },

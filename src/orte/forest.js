@@ -61,7 +61,9 @@ function createWoods() {
     spots.push([x, z]);
     groups.get(FOREST_TREES[rnd() * FOREST_TREES.length | 0]).push({ at: [x, forestHeight(x, z), z], size: .6 + rnd() * .5, turn: rnd() * Math.PI * 2, nuance: (rnd() - .5) * .7 });
   }
-  return [...groups].map(([number, places]) => createTrees(number, places).object);
+  // Die nächsten zuerst: Schwache Geräte lassen die fernen weg.
+  const far = ({ at: [x, , z] }) => Math.hypot(x, z - 12);
+  return [...groups].map(([number, places]) => createTrees(number, places.sort((a, b) => far(a) - far(b))));
 }
 
 // Paulas Baum: der Blütenbaum, groß auf einem Wurzelstock mit der Höhle darunter.
@@ -121,8 +123,9 @@ function createFireflies() {
 
 export function createForest(settings) {
   const scene = new THREE.Scene(), evening = { ...settings, wetter: 'sonnig', wolken: .3, regen: 0, schnee: 0, nebel: .1, wind: .3, stunde: 18 };
-  const weather = createWeather(scene, evening), old = createPaulasTree(), brook = createBrook();
-  scene.add(createGround(), brook, ...createWoods(), old.object, createCastle(), createFireflies(),
+  const weather = createWeather(scene, evening), old = createPaulasTree(), brook = createBrook(), woods = createWoods();
+  let share = 1;
+  scene.add(createGround(), brook, ...woods.map(({ object }) => object), old.object, createCastle(), createFireflies(),
     createTufts((x, z) => (Math.hypot(x, z) > 7 && Math.abs(x - brookX(z)) > 2.6 && Math.hypot((x + 2) / 9, (z - 9) / 5) > .9 ? forestHeight(x, z) : null)));
   return {
     scene,
@@ -137,6 +140,7 @@ export function createForest(settings) {
     },
     update(dt, position, camera) {
       for (const key of ['schatten', 'weich', 'wolkenschatten']) evening[key] = settings[key];
+      if (share !== settings.dichte) { share = settings.dichte; for (const grove of woods) grove.setShare(share); }
       weather.update(dt, position, camera);
       old.update(flickering(evening.leuchten, klima.zeit.value), weather.mood.lamps);
       klima.draussen.value = 1;

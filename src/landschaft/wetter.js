@@ -6,17 +6,35 @@ import { clamp, moodAt, REGLER, WETTER } from './stimmung.js';
 
 const STORE = 'paula-landschaft', SHADOW = { half: 27, size: 2048, distance: 45 }, NOON = 1.62;
 export const LICHT = { schatten: true, weich: true, wolkenschatten: true, ecken: true, leuchten: true, stufen: true, kontur: true, glatt: true, dunst: true };
+// dichte: wie viele Bäume im Wald stehen.
 export const QUALITAET = {
-  voll: { weich: true, wolkenschatten: true, ecken: true, leuchten: true, glatt: true, sparsam: false },
-  sparsam: { weich: false, wolkenschatten: false, ecken: false, leuchten: false, glatt: false, sparsam: true },
+  voll: { schatten: true, weich: true, wolkenschatten: true, ecken: true, leuchten: true, glatt: true, sparsam: false, dichte: 1 },
+  sparsam: { schatten: true, weich: false, wolkenschatten: false, ecken: false, leuchten: false, glatt: false, sparsam: true, dichte: .7 },
+  schnell: { schatten: false, weich: false, wolkenschatten: false, ecken: false, leuchten: false, glatt: false, sparsam: true, dichte: .4 },
 };
+const STUFEN = Object.keys(QUALITAET);
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-// Ohne WebGPU ist das Gerät vermutlich schwächer, dann beginnt das Spiel sparsam.
+// qualitaet: auto, voll oder schnell. Ohne WebGPU ist das Gerät vermutlich schwächer, dann beginnt auto sparsam.
 export function loadSettings(strong) {
-  const start = { stunde: 10, wetter: 'sonnig', ...LICHT, ...QUALITAET[strong ? 'voll' : 'sparsam'] };
+  const start = { stunde: 10, wetter: 'sonnig', ...LICHT, qualitaet: 'auto', stufe: strong ? 'voll' : 'sparsam' };
   for (const key of REGLER) start[key] = WETTER.sonnig[key];
-  try { return { ...start, ...JSON.parse(localStorage.getItem(STORE) ?? '{}') }; } catch { return start; }
+  let kept = {};
+  try { kept = JSON.parse(localStorage.getItem(STORE) ?? '{}'); } catch { /* unlesbar: von vorn */ }
+  // Frühere Fassungen kannten keine Stufen.
+  const stufe = kept.stufe in QUALITAET ? kept.stufe : start.stufe;
+  return { ...start, ...QUALITAET[stufe], ...kept, stufe, dichte: QUALITAET[stufe].dichte };
+}
+export function setQuality(settings, qualitaet, strong) {
+  const stufe = qualitaet === 'auto' ? (strong ? 'voll' : 'sparsam') : qualitaet;
+  Object.assign(settings, { qualitaet, stufe }, QUALITAET[stufe]);
+}
+// Eine Stufe einfacher, wenn die Wahl auf auto steht. Liefert false, wenn es nicht mehr einfacher geht.
+export function easeQuality(settings) {
+  const next = STUFEN[STUFEN.indexOf(settings.stufe) + 1];
+  if (settings.qualitaet !== 'auto' || !next) return false;
+  Object.assign(settings, { stufe: next }, QUALITAET[next]);
+  return true;
 }
 export function saveSettings(settings) { try { localStorage.setItem(STORE, JSON.stringify(settings)); } catch { /* privater Modus: gilt dann nur für diese Seite */ } }
 
