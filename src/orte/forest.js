@@ -1,13 +1,15 @@
-// Der Wald Magasti am Abend: leuchtende Bäume, ein Bach, das Schloss in der Ferne und der alte Baum mit dem Licht unter der Wurzel.
+// Der Wald Magasti am Abend: leuchtende Bäume, ein Bach, das Schloss in der Ferne und Paulas Baum mit dem Licht unter der Wurzel.
 import * as THREE from 'three/webgpu';
-import { color, float, floor, hash, instanceIndex, mix, mrt, positionLocal, positionWorld, sin, smoothstep, step, uniform, vec2, vec3, vec4 } from 'three/tsl';
-import { haze, klima, lampGlow, noiseAt, sway } from '../landschaft/klima.js';
+import { color, float, floor, hash, instanceIndex, mix, positionLocal, positionWorld, sin, step, uniform, vec2, vec3 } from 'three/tsl';
+import { klima, lampGlow, noiseAt } from '../landschaft/klima.js';
 import { createWeather } from '../landschaft/wetter.js';
 import { block, GROUND_ID, idOutput, mesh, newId, seeded, speckle, stone, toon } from '../technik/look.js';
-import { bark, limb, MOSS } from './formen.js';
-import { createTufts, dirt, grass, leaves } from './valley.js';
+import { barkPale, limb } from './formen.js';
+import { flickering } from './tree-kit.js';
+import { createTree, createTrees, FOREST_TREES, PAULAS_TREE } from './trees.js';
+import { createTufts, dirt, grass } from './valley.js';
 
-const SIZE = 150, CASTLE = [-31, -42], TREE_IDS = 300, TREES = 95;
+const SIZE = 150, CASTLE = [-31, -42], TREES = 95, SPACING = 5;
 export const CAVE = new THREE.Vector3(0, 0, 4.6);
 const smooth = (a, b, v) => { const t = Math.min(Math.max((v - a) / (b - a), 0), 1); return t * t * (3 - 2 * t); };
 const brookX = (z) => 12 + 2.4 * Math.sin(z * .16);
@@ -27,7 +29,7 @@ function createGround() {
   }
   geometry.computeVertexNormals();
   const material = toon(grass, GROUND_ID), spot = floor(positionWorld.xz.mul(16)).div(16);
-  // Vor dem alten Baum ist die Wiese zu einem Platz ausgetreten.
+  // Vor Paulas Baum ist die Wiese zu einem Platz ausgetreten.
   const worn = step(vec2(spot.x.add(2).div(9), spot.y.sub(9).div(5)).length().add(noiseAt(spot.div(9)).mul(.5)), 1);
   material.colorNode = mix(material.colorNode, toon(dirt, GROUND_ID).colorNode.mul(.8), worn).mul(noiseAt(spot.div(37)).mul(.4).add(.8));
   const ground = mesh(geometry, material);
@@ -49,65 +51,40 @@ function createBrook() {
   return water;
 }
 
-const crownLook = speckle(48, '#3f8a4c', ['#357a44', '#4f9d55', '#62b060', '#2e6d42'], 150, 54);
-// Leuchtende Flecken im Laub. Bei Tag sieht man sie kaum.
-const shining = (power, seed) => {
-  const spot = floor(positionWorld.mul(9)).div(9), chance = hash(spot.x.mul(57).add(spot.y.mul(113)).add(spot.z.mul(191)).add(5000 + seed)), patch = smoothstep(.35, .7, noiseAt(positionWorld.xz.add(positionWorld.y).div(17)));
-  // Wenige helle Punkte, dazwischen ein weicher Schimmer, der nach unten hin stärker wird.
-  const spark = step(.9, chance).mul(chance.mul(10).sub(8.6)).mul(patch.mul(.8).add(.2));
-  return color(MOSS).mul(spark.mul(.95).add(patch.mul(.1)).add(.035)).mul(sin(klima.zeit.mul(1.3).add(positionWorld.x.mul(.4))).mul(.2).add(.8)).mul(power);
-};
-
-function createTrees() {
-  const trunkMaterial = toon(bark), crownMaterial = toon(crownLook), glow = uniform(1), rnd = seeded(61), pose = new THREE.Object3D(), spots = [];
-  crownMaterial.positionNode = positionLocal.add(sway(float(instanceIndex), .07));
-  crownMaterial.emissiveNode = shining(glow, 0);
-  crownMaterial.mrtNode = mrt({ objectId: vec4(floor(float(instanceIndex).div(3)).add(TREE_IDS), haze, 0, 1) });
+// Bäume in Gruppen je Entwurf, jeder etwas anders in Größe, Drehung und Farbton.
+function createWoods() {
+  const rnd = seeded(61), spots = [], groups = new Map(FOREST_TREES.map((number) => [number, []]));
   while (spots.length < TREES) {
     const x = (rnd() - .5) * 110, z = (rnd() - .5) * 100 - 6;
-    const open = Math.hypot(x, z) < 15 || (z > 0 && Math.abs(x) < 17) || Math.abs(x - brookX(z)) < 5 || Math.hypot(x - CASTLE[0], z - CASTLE[1]) < 13 || spots.some((s) => Math.hypot(s[0] - x, s[1] - z) < 4);
-    if (!open) spots.push([x, z, .8 + rnd() * .6]);
+    const open = Math.hypot(x, z) < 17 || (z > 0 && Math.abs(x) < 17) || Math.abs(x - brookX(z)) < 5 || Math.hypot(x - CASTLE[0], z - CASTLE[1]) < 13 || spots.some((s) => Math.hypot(s[0] - x, s[1] - z) < SPACING);
+    if (open) continue;
+    spots.push([x, z]);
+    groups.get(FOREST_TREES[rnd() * FOREST_TREES.length | 0]).push({ at: [x, forestHeight(x, z), z], size: .6 + rnd() * .5, turn: rnd() * Math.PI * 2, nuance: (rnd() - .5) * .7 });
   }
-  const trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(.42, .75, 7, 8), trunkMaterial, TREES), crowns = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(2.5, 1), crownMaterial, TREES * 3);
-  spots.forEach(([x, z, size], i) => {
-    const y = forestHeight(x, z), put = (target, k, dx, dy, dz, scale) => { pose.position.set(x + dx * size, y + dy * size, z + dz * size); pose.scale.setScalar(scale * size); pose.rotation.set(0, i, 0); pose.updateMatrix(); target.setMatrixAt(k, pose.matrix); };
-    put(trunks, i, 0, 3, 0, 1);
-    put(crowns, i * 3, 0, 8, 0, 1);
-    put(crowns, i * 3 + 1, 1.5, 6.6, .7, .72);
-    put(crowns, i * 3 + 2, -1.3, 6.9, -.6, .78);
-  });
-  for (const part of [trunks, crowns]) { part.castShadow = part.receiveShadow = true; part.frustumCulled = false; }
-  return { objects: [trunks, crowns], glow };
+  return [...groups].map(([number, places]) => createTrees(number, places).object);
 }
 
-function createOldTree() {
-  const tree = new THREE.Group(), glow = uniform(1), light = uniform(0), wood = newId();
-  const profile = [[4.6, -.6], [4.1, .4], [3.4, 1.8], [2.9, 4], [2.6, 7], [2.9, 9.5], [3.4, 11]].map(([r, y]) => new THREE.Vector2(r, y));
-  const trunk = toon(bark, wood);
-  trunk.side = THREE.DoubleSide;
-  tree.add(mesh(new THREE.LatheGeometry(profile, 18), trunk));
+// Paulas Baum: der Blütenbaum, groß auf einem Wurzelstock mit der Höhle darunter.
+function createPaulasTree() {
+  const object = new THREE.Group(), light = uniform(0), tree = createTree(PAULAS_TREE, { at: [0, 0, 0], size: 1.55 });
+  const profile = [[4.6, -.6], [4.1, .4], [3.5, 1.5], [2.7, 2.8], [2.05, 3.9], [1.7, 4.9], [1.3, 5.6]].map(([r, y]) => new THREE.Vector2(r, y));
+  const stump = toon(barkPale, newId());
+  stump.side = THREE.DoubleSide;
+  object.add(tree.object, mesh(new THREE.LatheGeometry(profile, 18), stump));
   for (const [a, reach] of [[.1, 9], [.95, 7.5], [2.3, 8], [3.3, 9], [4.2, 7], [5.3, 8.5]]) {
     const at = (r, y, turn = 0) => [Math.sin(a + turn + .6) * r, y, Math.cos(a + turn + .6) * r];
-    tree.add(limb([at(2.6, 2.6), at(4.4, 1.3, .06), at(6.2, .5, -.08), at(reach, -.5, .1)], .85, .22, bark, newId()));
+    object.add(limb([at(2.6, 2.6), at(4.4, 1.3, .06), at(6.2, .5, -.08), at(reach, -.5, .1)], .85, .22, barkPale, newId()));
   }
   // Die Wurzel über dem Eingang.
-  tree.add(limb([[-2.9, -.4, 5], [-2.2, 1.9, 4.7], [0, 3, 4.3], [2.2, 1.9, 4.7], [2.9, -.4, 5]], .55, .5, bark, newId()));
+  object.add(limb([[-2.9, -.4, 5], [-2.2, 1.9, 4.7], [0, 3, 4.3], [2.2, 1.9, 4.7], [2.9, -.4, 5]], .55, .5, barkPale, newId()));
   const hole = new THREE.MeshBasicNodeMaterial(), edge = positionLocal.xy.length().div(2.1);
   hole.colorNode = mix(color('#ffbf62').mul(light.mul(1.25)), color('#140b08'), floor(edge.add(light.mul(-.25)).max(0).mul(6)).div(6).min(1));
   hole.mrtNode = idOutput(newId());
-  const mouth = mesh(new THREE.CircleGeometry(2.1, 24), hole, 0, .5, 4.35);
+  const mouth = mesh(new THREE.CircleGeometry(2.1, 24), hole, 0, .5, 4.35), lamp = new THREE.PointLight('#ffb45c', 0, 16, 1.4);
   mouth.castShadow = false;
-  tree.add(mouth);
-  for (const [x, y, z, r] of [[0, 15, 0, 4.4], [4.2, 13, 1, 3.2], [-4.1, 13.4, .6, 3.3], [.6, 12.6, 3.6, 2.9], [-1.4, 13, -3.6, 3.2], [2.6, 16.6, -1, 2.8], [-2.6, 16.8, .4, 2.7]]) {
-    const crown = toon(leaves, newId());
-    crown.positionNode = positionLocal.add(sway(uniform(x), .12));
-    crown.emissiveNode = shining(glow.mul(1.2), 7);
-    tree.add(mesh(new THREE.IcosahedronGeometry(r, 2), crown, x, y, z));
-  }
-  const lamp = new THREE.PointLight('#ffb45c', 0, 16, 1.4);
   lamp.position.set(0, 1.6, 6);
-  tree.add(lamp);
-  return { object: tree, glow, setLight(value) { light.value = value; lamp.intensity = value * 45; } };
+  object.add(mouth, lamp);
+  return { object, update: tree.update, setLight(value) { light.value = value; lamp.intensity = value * 45; } };
 }
 
 function createCastle() {
@@ -144,25 +121,24 @@ function createFireflies() {
 
 export function createForest(settings) {
   const scene = new THREE.Scene(), evening = { ...settings, wetter: 'sonnig', wolken: .3, regen: 0, schnee: 0, nebel: .1, wind: .3, stunde: 18 };
-  const weather = createWeather(scene, evening), trees = createTrees(), old = createOldTree(), brook = createBrook();
-  scene.add(createGround(), brook, ...trees.objects, old.object, createCastle(), createFireflies(),
+  const weather = createWeather(scene, evening), old = createPaulasTree(), brook = createBrook();
+  scene.add(createGround(), brook, ...createWoods(), old.object, createCastle(), createFireflies(),
     createTufts((x, z) => (Math.hypot(x, z) > 7 && Math.abs(x - brookX(z)) > 2.6 && Math.hypot((x + 2) / 9, (z - 9) / 5) > .9 ? forestHeight(x, z) : null)));
   return {
     scene,
     groundAt: forestHeight,
     lightFor: (position, camera) => weather.lightFor(position, camera, [.3, .26, .21]),
-    // stunde: Uhrzeit am Abend, leuchten: wie hell der alte Baum ist, wasser: wie voll der Bach ist, licht: Schein unter der Wurzel.
+    // stunde: Uhrzeit am Abend, leuchten: wie hell Paulas Baum ist, wasser: wie voll der Bach ist, licht: Schein unter der Wurzel.
     show({ stunde, leuchten, wasser, licht }) {
       evening.stunde = stunde;
-      evening.leuchten = leuchten;
+      evening.leuchten = THREE.MathUtils.clamp(leuchten, 0, 1);
       brook.position.y = -.95 + wasser * .7;
       old.setLight(licht);
     },
     update(dt, position, camera) {
       for (const key of ['schatten', 'weich', 'wolkenschatten']) evening[key] = settings[key];
       weather.update(dt, position, camera);
-      trees.glow.value = weather.mood.lamps;
-      old.glow.value = evening.leuchten * weather.mood.lamps * 1.5;
+      old.update(flickering(evening.leuchten, klima.zeit.value), weather.mood.lamps);
       klima.draussen.value = 1;
       klima.bauansicht.value = 0;
       klima.ferne.value.set(45, 120);

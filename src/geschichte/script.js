@@ -4,7 +4,7 @@
 //   dauer     Mindestlänge in Sekunden; ein gesprochener Satz verlängert sie
 //   kamera    [Ort, Blickziel] am Anfang und am Ende
 //   paula     wo sie steht, wohin sie sich dreht, was sie tut; geht: sie läuft vom letzten Platz dorthin
-//   lage      Zustand des Ortes; Zahlenpaare laufen während des Films von a nach b
+//   lage      Zustand des Ortes; Zahlenpaare laufen während des Films von a nach b; leuchten unter 0 heißt: schon vor dem Ende dunkel
 //   aufgabe   tippen, ziehen oder gehen, mit Namen des Ziels
 //   auf, ab   Aufblenden am Anfang und Abblenden am Ende: Farbe
 const EVENING = { stunde: 19.6, leuchten: 0, wasser: 0, licht: 1 };
@@ -15,7 +15,7 @@ export const STEPS = [
   { id: 'titel', ort: 'wald', warten: true, titel: true, dauer: 40, kamera: [[[-9, 7, 38], [-3, 10.5, 0]], [[8, 6, 36], [-2, 10.5, 0]]], lage: { stunde: 18.7, leuchten: 1, wasser: 1, licht: 0 } },
   { id: 'wald', kapitel: 'Wald', ort: 'wald', satz: 'wald', dauer: 6.5, auf: 'black', kamera: [[[20, 21, 34], [-10, 6, -14]], [[3, 15, 22], [-27, 9, -36]]], lage: { stunde: [17.2, 17.5], leuchten: 1, wasser: 1, licht: 0 } },
   { id: 'leuchten', ort: 'wald', satz: 'leuchten', dauer: 6, auf: 'black', kamera: [[[-9, 3.6, 21], [-22, 6, 2]], [[-13, 5, 13], [-24, 7, -8]]], lage: { stunde: 19.4, leuchten: 1, wasser: 1, licht: 0 } },
-  { id: 'dunkel', ort: 'wald', satz: 'dunkel', dauer: 7, kamera: [[[14, 6, 33], [2, 9, 0]], [[13, 5, 27], [3, 7, 0]]], lage: { stunde: 19.6, leuchten: [1, 0], wasser: [1, 0], licht: 0 } },
+  { id: 'dunkel', ort: 'wald', satz: 'dunkel', dauer: 7, kamera: [[[14, 6, 33], [2, 9, 0]], [[13, 5, 27], [3, 7, 0]]], lage: { stunde: 19.6, leuchten: [1.1, -.5], wasser: [1, 0], licht: 0 } },
   { id: 'paula', ort: 'wald', satz: 'paula', dauer: 6, kamera: [[[2, 3.4, 26], [-8.5, 2.6, 8]], [[-1.5, 3, 20.5], [-7.6, 2.4, 9]]], paula: { ...AT_TREE, yaw: .5, pose: 'tuefteln' }, lage: { ...EVENING, stunde: 18.9, licht: 0 } },
   { id: 'wurzel', ort: 'wald', satz: 'wurzel', dauer: 6, kamera: [[[3, 5, 27], [-3, 3.5, 4]], [[1, 3.6, 21], [-2.4, 2.4, 5]]], paula: { ...AT_TREE, yaw: 2.2, gesicht: 'ueberrascht' }, lage: { ...EVENING, licht: [0, 1] } },
   { id: 'hin', ort: 'wald', aufgabe: { art: 'gehen', ziel: 'hoehle' }, kamera: [[[1, 5.2, 23], [-2, 2.4, 4]]], paula: { ...AT_TREE, yaw: 2.2 }, lage: EVENING },

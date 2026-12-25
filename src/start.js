@@ -14,7 +14,7 @@ import { buildControls } from './studio/landscape-panel.js';
 import { createLookAround } from './studio/look-around.js';
 import { buildSavePanel } from './studio/save-panel.js';
 import { buildLab, buildStoryPanel } from './studio/story-panel.js';
-import { TREE_NAMES } from './orte/trees.js';
+import { TREE_DESIGNS } from './orte/trees.js';
 import { createTreeShow } from './studio/tree-show.js';
 import { createStats } from './studio/stats.js';
 import { GRID, setLightSteps } from './technik/look.js';
@@ -85,7 +85,8 @@ async function start() {
   buildStoryPanel($('geschichte'), CHAPTERS, (id) => { show.open = false; lab.refresh(); story.play(id); });
   // Die Baumschau entsteht erst, wenn man sie öffnet.
   let gallery = null;
-  const show = { open: false, state: { number: +(params.get('baum') ?? 0), on: params.get('licht') !== 'aus', day: params.get('zeit') === 'tag' }, names: TREE_NAMES };
+  const wantedTree = +params.get('baum');
+  const show = { open: false, state: { number: TREE_DESIGNS.some(({ number }) => number === wantedTree) ? wantedTree : 0, on: params.get('licht') !== 'aus', day: params.get('zeit') === 'tag' }, designs: TREE_DESIGNS };
   const lab = buildLab($('versuche'), { game, show, onChange(act) { if (story.active) story.leave(); act(); apply(); controls.refresh(); showBars(); } });
   function drawTrees(dt) { gallery ??= createTreeShow({ pipeline, settings }); Object.assign(gallery.state, show.state); gallery.draw(dt); }
 

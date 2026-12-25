@@ -20,9 +20,9 @@ export function buildLab(root, { game, show, onChange }) {
     return el;
   };
   const set = (values) => () => Object.assign(show.state, values), name = element('p'), choices = (...buttons) => element('div', { className: 'choices' }, ...buttons);
-  const trees = element('div', {}, element('h2', { textContent: 'Baum' }), choices(button('Alle', set({ number: 0 }), () => show.state.number === 0), ...show.names.map((_, i) => button(String(i + 1), set({ number: i + 1 }), () => show.state.number === i + 1))), name,
+  const trees = element('div', {}, element('h2', { textContent: 'Baum' }), choices(button('Alle', set({ number: 0 }), () => show.state.number === 0), ...show.designs.map(({ number }) => button(String(number), set({ number }), () => show.state.number === number))), name,
     element('h2', { textContent: 'Licht' }), choices(button('Leuchtet', set({ on: true }), () => show.state.on), button('Erlischt', set({ on: false }), () => !show.state.on), button('Nacht', set({ day: false }), () => !show.state.day), button('Tag', set({ day: true }), () => show.state.day)));
-  updates.push(() => { trees.hidden = !show.open; name.textContent = show.state.number ? show.names[show.state.number - 1] : 'Pip steht zum Größenvergleich davor.'; });
+  updates.push(() => { trees.hidden = !show.open; name.textContent = show.designs.find(({ number }) => number === show.state.number)?.name ?? 'Pip steht zum Größenvergleich davor.'; });
   root.append(element('h2', { textContent: 'Versuche' }), choices(
     button('Kugelbahn', () => { show.open = false; game.baustelle = game.baustelle === 'kugelbahn' ? 'bruecke' : 'kugelbahn'; }, () => !show.open && game.baustelle === 'kugelbahn'),
     button('Bäume', () => { show.open = !show.open; }, () => show.open)), trees);

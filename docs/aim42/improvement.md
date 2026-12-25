@@ -1,6 +1,6 @@
 # Improvement of Paula
 
-Structured after [aim42](https://aim42.org): analyze, evaluate, improve. Last updated: 2026-12-24.
+Structured after [aim42](https://aim42.org): analyze, evaluate, improve. Last updated: 2026-12-25.
 
 ```mermaid
 flowchart LR
@@ -25,8 +25,10 @@ flowchart LR
 | I12 | Free bodies and bridge do not influence each other | `src/physik`, `src/kern/truss.js` | A heavy ball cannot load or break the bridge | Medium |
 | I13 | Offline file is 13.5 MB | Embedded physics library | Longer first start on weak devices, not measured there | Low |
 | I14 | Notices of the Rust libraries inside Rapier not collected | [ADR 9](../arc42/adr/0009-rapier-for-free-physics.md) | Must be settled before publication | Medium |
-| I15 | The story ends at the bridge | `src/geschichte/script.js` | The bridge has no goal and no ending, the old tree stays dark | High |
+| I15 | The story ends at the bridge | `src/geschichte/script.js` | The bridge has no goal and no ending, Paula's tree stays dark | High |
 | I16 | Terms for the synthetic voice not checked | [ADR 10](../arc42/adr/0010-opening-as-script.md) | Must be settled before publication | Medium |
+| I17 | Long pause at the first start without WebGPU | Forest title on a MacBook Neo with WebGL 2, empty cache, one run on 2026-12-25: longest pause 6.3 s, before the new trees 4.0 s. With WebGPU about 1.0 s, before 0.9 s | Older tablets may wait noticeably longer | Medium |
+| I18 | The forest draws about 570,000 triangles per frame | Studio statistics, before the new trees about 146,000; 60 frames per second on a MacBook Neo | Unknown on tablets, see I1. Remedy: fewer or simpler distant trees | Medium |
 
 ## Evaluate: risks
 
@@ -57,3 +59,4 @@ flowchart LR
 | 2026-12-24 | Rules separated from graphics, tests for physics, saves and languages |
 | 2026-12-24 | Offline single file and web app |
 | 2026-12-24 | Unused images and code removed; painted originals sorted by character and place |
+| 2026-12-25 | Forest uses the chosen tree designs, Paula's tree visibly goes dark |
