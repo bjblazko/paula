@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wald Magasti</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">
+{ "imports": {
+  "three/webgpu": "./node_modules/three/build/three.webgpu.js",
+  "three/tsl": "./node_modules/three/build/three.tsl.js",
+  "three/addons/": "./node_modules/three/examples/jsm/",
+  "@dimforge/rapier3d-compat": "./node_modules/@dimforge/rapier3d-compat/dist/rapier.mjs"
+} }
+</script>
+<div id="app">
+  <main>
+    <div class="stage">
+      <canvas id="world" tabindex="0" role="img" data-label="scene"></canvas>
+      <svg id="overlay" viewBox="0 0 1600 900" aria-hidden="true"><g id="plan"></g></svg>
+      <canvas id="film" aria-hidden="true" hidden></canvas>
+      <canvas id="figure" tabindex="0" role="img" aria-label="Figur auf der Bühne. Ziehen oder Pfeiltasten drehen sie." hidden></canvas>
+      <p id="note" role="status">…</p>
+      <p id="erzaehlt" role="status"></p>
+      <p id="hinweis" hidden></p>
+    </div>
+    <div class="bar" id="titelleiste" hidden>
+      <div class="actions"><button id="begin" class="primary" data-text="begin"></button><button id="valley" data-text="toValley"></button></div>
+      <div role="group" aria-labelledby="l6"><span id="l6" data-text="language"></span><div class="segments">
+        <button data-option="sprache" data-value="de" lang="de">Deutsch</button><button data-option="sprache" data-value="en" lang="en">English</button></div></div>
+    </div>
+    <div class="bar" id="filmleiste" hidden>
+      <div class="actions"><button id="skip" data-text="skip"></button></div>
+      <div role="group" aria-labelledby="l7"><span id="l7" data-text="voice"></span><div class="segments">
+        <button data-stimme="an" data-text="on"></button><button data-stimme="aus" data-text="off"></button></div></div>
+    </div>
+    <div class="bar" id="spielleiste">
+      <div class="actions"><button id="go" class="primary" data-text="drive"></button><button id="undo" data-text="undo"></button><button id="example" data-text="example"></button></div>
+      <div role="group" aria-labelledby="l2" id="kamerawahl"><span id="l2" data-text="camera"></span><div class="segments">
+        <button data-option="kamera" data-value="bau" data-text="cameraBuild"></button><button data-option="kamera" data-value="fahrt" data-text="cameraDrive"></button></div></div>
+      <div role="group" aria-labelledby="l4" id="kraeftewahl"><span id="l4" data-text="forces"></span><div class="segments">
+        <button data-option="kraefte" data-value="an" data-text="on"></button><button data-option="kraefte" data-value="aus" data-text="off"></button></div></div>
+      <div role="group" aria-labelledby="l5"><span id="l5" data-text="language"></span><div class="segments">
+        <button data-option="sprache" data-value="de" lang="de">Deutsch</button><button data-option="sprache" data-value="en" lang="en">English</button></div></div>
+      <p><a href="#studio" id="studio-link">Studio</a></p>
+    </div>
+  </main>
+  <aside id="studio" class="panel" aria-label="Studio" hidden>
+    <nav aria-label="Bereiche">
+      <a href="#studio">Spiel</a>
+      <a href="#studio/figur">Figur</a>
+      <a href="#studio/landschaft">Landschaft</a>
+      <a href="#">Schließen</a>
+    </nav>
+    <p>Für Testspiele ausschalten, dann ist nur das Spiel zu sehen. F2 schaltet wieder ein.</p>
+    <div class="choices"><button type="button" id="dev-off">Entwicklermodus ausschalten</button></div>
+    <div id="messwerte"></div>
+    <div id="geschichte"></div>
+    <div id="versuche"></div>
+    <div id="spielstand"></div>
+    <div id="welt"></div>
+    <div id="figurenfeld">
+      <div id="figurwahl"></div>
+      <div id="auswahl"></div>
+      <div id="ansicht"></div>
+      <div id="licht"></div>
+      <div id="lampe" class="sliders" hidden></div>
+      <div id="bild"></div>
+      <div id="kleidung"></div>
+    </div>
+  </aside>
+</div>
+<script type="module" src="src/start.js"></script>
+</html>

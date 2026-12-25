@@ -1,0 +1,189 @@
+// Erzählt den Anfang des Spiels nach dem Drehbuch in script.js: führt Kamera, Paula, Stimme und die kleinen Aufgaben.
+import * as THREE from 'three/webgpu';
+import { filmCamera } from '../technik/cameras.js';
+import { play } from '../technik/sound.js';
+import { turnTowards } from '../bewegung/journey.js';
+import { gait } from '../spiel/cast.js';
+import { currentLanguage, text } from '../spiel/texts.js';
+import { createCaptions } from './captions.js';
+import { CAVE } from '../orte/forest.js';
+import { LINES, STEPS } from './script.js';
+import { createVoice } from './voice.js';
+
+const FADE = .7, AFTER_LINE = 1.3, READING = 17, NEAR = .13, MARK_AFTER = 3, SPEED = 3.4, CALM = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const SOUNDS = {
+  klick: () => play([[1, .5, .07], [2.7, .3, .05]], 900, .25), klack: () => play([[1, .6, .16], [1.5, .4, .3], [2.2, .2, .12]], 420, .3),
+  plumps: () => setTimeout(() => play([[1, .8, .3], [1.6, .3, .15]], 130, .5, .45), 380), piep: () => [0, .16, .32].forEach((wait, i) => setTimeout(() => play([[1, .5, .16], [2, .2, .1]], [620, 780, 1040][i], .2, 1.12), wait * 1000)),
+  sprung: () => play([[1, .4, 4.2], [1.51, .3, 4.2], [2.02, .2, 4]], 90, .3, 9),
+};
+const vector = (p) => new THREE.Vector3(...p), ease = (t) => t * t * (3 - 2 * t), at = (value, t) => (Array.isArray(value) ? value[0] + (value[1] - value[0]) * t : value);
+
+// game: das Spiel im Tal, places: { wald, werkstatt }, onChange: Schritt gewechselt oder Geschichte zu Ende.
+export function createStory({ stage, canvas, status, pipeline, game, places, settings, onChange }) {
+  const captions = createCaptions(canvas), voice = createVoice(LINES), { wald, werkstatt } = places, { paula } = game;
+  const pointer = new THREE.Vector2(), ray = new THREE.Raycaster(), plane = new THREE.Plane(), hit = new THREE.Vector3(), look = new THREE.Vector3();
+  const walk = { position: new THREE.Vector3(), yaw: 0, goal: null };
+  let index = -1, time = 0, length = 0, drag = null, idle = 0, spoken = '';
+  const step = () => STEPS[index], active = () => index >= 0;
+  const targets = { hoehle: () => CAVE.clone().setY(1.6), lampe: () => werkstatt.lamp, pip: () => werkstatt.hub, zapfen: () => werkstatt.slot, hebel: () => werkstatt.lever };
+
+  // Englisch und ohne Stimme richtet sich die Länge nach der Lesezeit.
+  function enter(next) {
+    const before = step()?.ort;
+    index = next;
+    drag = null;
+    time = idle = 0;
+    walk.goal = null;
+    const now = step();
+    if (!now) return leave();
+    const { ort, lage, paula: actor, satz, dauer, ton } = now;
+    if (ort !== 'tal' && before !== ort) places[ort].scene.add(paula.sprite);
+    if (ort === 'tal') game.takePaula();
+    if (ort === 'werkstatt') werkstatt.set({ ...lage, sofort: before !== ort });
+    // Am selben Ort geht sie zu Fuß weiter, statt zu springen.
+    if (actor?.geht && before === ort) walk.goal = new THREE.Vector3(actor.x, 0, actor.z);
+    else if (actor) { walk.position.set(actor.x, 0, actor.z); walk.yaw = actor.yaw; }
+    paula.sprite.visible = ort === 'tal' || Boolean(actor);
+    voice.stop();
+    if (ton) SOUNDS[ton]();
+    const said = satz ? voice.speak(satz, currentLanguage()) : 0;
+    length = Math.max(dauer ?? 0, satz ? said + AFTER_LINE : 0, satz && !said ? text(`satz_${satz}`).length / READING + AFTER_LINE + 1 : 0);
+    onChange();
+  }
+  function leave() {
+    index = -1;
+    voice.stop();
+    paula.sprite.visible = true;
+    game.takePaula();
+    captions.draw({});
+    status.textContent = '';
+    stage.style.cursor = '';
+    onChange();
+  }
+  const next = () => enter(index + 1 < STEPS.length ? index + 1 : -1);
+  // Überspringt den Film bis zur nächsten Aufgabe.
+  function skip() {
+    if (!active() || step().aufgabe || step().warten) return;
+    let to = index + 1;
+    while (STEPS[to] && !STEPS[to].aufgabe) to++;
+    enter(STEPS[to] ? to : -1);
+  }
+
+  const onScreen = (place) => { const p = place.clone().project(filmCamera); return { x: p.x, y: p.y }; };
+  const isNear = (place, reach = NEAR) => { const p = onScreen(place); return Math.hypot((p.x - pointer.x) * 16 / 9, p.y - pointer.y) < reach * 1.6; };
+  function aim({ clientX, clientY }) {
+    const box = stage.getBoundingClientRect();
+    pointer.set((clientX - box.left) / box.width * 2 - 1, 1 - (clientY - box.top) / box.height * 2);
+    ray.setFromCamera(pointer, filmCamera);
+  }
+  function solve() {
+    const { aufgabe } = step();
+    if (aufgabe.art === 'gehen') { walk.goal = CAVE.clone().setZ(5.6); return; }
+    SOUNDS[aufgabe.ton]?.();
+    next();
+  }
+
+  stage.addEventListener('pointerdown', (event) => {
+    const task = active() && step().aufgabe;
+    if (!task || event.button) return;
+    aim(event);
+    const goal = targets[task.ziel]();
+    if (task.art === 'gehen') {
+      if (isNear(goal, .2)) solve();
+      else if (ray.ray.intersectPlane(plane.set(new THREE.Vector3(0, 1, 0), 0), hit)) walk.goal = new THREE.Vector3(THREE.MathUtils.clamp(hit.x, -9, 7), 0, THREE.MathUtils.clamp(hit.z, 5.6, 13));
+    } else if (task.art === 'tippen') { if (isNear(goal)) solve(); else idle = MARK_AFTER; } else {
+      const thing = werkstatt[task.ding];
+      if (!isNear(thing.position)) { idle = MARK_AFTER; return; }
+      drag = { thing, home: thing.position.clone(), lying: thing.rotation.clone() };
+      thing.rotation.set(0, 0, 0); // in der Hand steht es aufrecht
+      stage.setPointerCapture(event.pointerId);
+      plane.setFromNormalAndCoplanarPoint(filmCamera.getWorldDirection(new THREE.Vector3()).negate(), thing.position.clone().lerp(goal, .5));
+    }
+  });
+  stage.addEventListener('pointermove', (event) => {
+    const task = active() && step().aufgabe;
+    if (!task) return;
+    aim(event);
+    if (drag && ray.ray.intersectPlane(plane, hit)) drag.thing.position.copy(hit);
+    stage.style.cursor = drag ? 'grabbing' : task.art === 'gehen' || isNear(task.art === 'ziehen' ? werkstatt[task.ding].position : targets[task.ziel]()) ? 'pointer' : '';
+  });
+  function putBack() { drag.thing.position.copy(drag.home); drag.thing.rotation.copy(drag.lying); drag = null; }
+  function drop() {
+    if (!drag) return;
+    const done = isNear(targets[step().aufgabe.ziel](), .17);
+    if (done) { drag = null; solve(); } else { putBack(); idle = MARK_AFTER; }
+  }
+  stage.addEventListener('pointerup', (event) => { if (drag) { aim(event); drop(); } });
+  stage.addEventListener('pointercancel', () => { if (drag) putBack(); });
+
+  function moveCamera(kamera, t) {
+    const [from, to = from] = kamera, k = CALM ? 1 : ease(Math.min(t, 1));
+    filmCamera.position.copy(vector(from[0])).lerp(vector(to[0]), k);
+    filmCamera.lookAt(look.copy(vector(from[1])).lerp(vector(to[1]), k));
+    filmCamera.updateMatrixWorld();
+  }
+
+  function movePaula(dt, t) {
+    const { paula: actor } = step();
+    if (!actor) return null;
+    let { pose = 'stehen' } = actor, takt = 1;
+    if (walk.goal) {
+      const dx = walk.goal.x - walk.position.x, dz = walk.goal.z - walk.position.z, far = Math.hypot(dx, dz), turn = Math.atan2(dx, dz) - walk.yaw;
+      walk.yaw += Math.atan2(Math.sin(turn), Math.cos(turn)) * Math.min(dt * 8, 1);
+      if (far > .1) { const go = Math.min(SPEED * dt, far); walk.position.x += dx / far * go; walk.position.z += dz / far * go; ({ pose, takt } = gait(SPEED)); }
+      else walk.goal = null;
+    } else if (actor.geht) walk.yaw = turnTowards(walk.yaw, actor.yaw, dt * 6);
+    if (actor.nach) { walk.position.x = at([actor.x, actor.nach[0]], t); walk.position.z = at([actor.z, actor.nach[1]], t); }
+    paula.sprite.position.copy(walk.position);
+    // Sie fällt von oben ins Bild; die Pose federt den Aufprall selbst ab.
+    if (actor.fall) paula.sprite.position.y = Math.max(0, 7 * (1 - (time / .4) ** 2));
+    return { pose, takt, gesicht: actor.gesicht ?? null };
+  }
+
+  function drawFrame(dt, seconds, t) {
+    const { ort, lage, huepfen } = step();
+    if (ort === 'tal') { game.draw(dt, seconds, filmCamera); return; }
+    const mood = movePaula(dt, t), place = places[ort];
+    if (ort === 'werkstatt' && lage.wach && !huepfen) place.follow(walk.position, dt);
+    if (ort === 'wald') place.show(Object.fromEntries(Object.entries(lage).map(([key, value]) => [key, at(value, ease(t))])));
+    place.update(dt, ort === 'wald' ? walk.position : seconds, ort === 'wald' ? filmCamera : CALM);
+    if (ort === 'werkstatt') { place.robot.body.position.y = .92 + (huepfen ? Math.abs(Math.sin(time * 7)) * .35 * Math.max(0, 1 - time / 3) : 0); place.robot.antenna.rotation.z = huepfen ? Math.sin(time * 16) * .25 * Math.max(0, 1 - time / 3.5) : 0; }
+    if (mood) paula.update(dt, filmCamera, walk.yaw, mood, { x: 0, y: 0 }, place.lightFor(walk.position, filmCamera), settings.sparsam);
+    pipeline.render(place.scene, filmCamera);
+  }
+
+  function drawCaptions(t) {
+    const { titel, satz, aufgabe, auf, ab } = step(), left = length - time, marked = aufgabe && idle >= MARK_AFTER && !walk.goal && !drag, radius = 17 + (CALM ? 0 : 2 * Math.sin(time * 4));
+    const goal = aufgabe && onScreen(targets[aufgabe.ziel]()), start = aufgabe?.ding && onScreen(werkstatt[aufgabe.ding].position);
+    const fade = auf && time < FADE ? { color: auf, amount: 1 - time / FADE } : ab && left < FADE ? { color: ab, amount: 1 - left / FADE } : null;
+    captions.draw({
+      title: titel && [text('titel'), text('untertitel')], text: satz && text(`satz_${satz}`), seconds: time, task: aufgabe && text(`aufgabe_${step().id}`), fade,
+      marks: marked ? [start, goal].filter(Boolean).map((place) => ({ place, radius })) : drag ? [{ place: goal, radius }] : [], path: marked && start ? [start, goal] : null,
+    });
+    if (captions.text !== spoken) status.textContent = spoken = captions.text;
+  }
+
+  return {
+    get active() { return active(); },
+    get step() { return step()?.id ?? null; },
+    get isFilm() { return active() && !step().aufgabe && !step().warten; },
+    get scene() { return step().ort === 'tal' ? game.scene : places[step().ort].scene; },
+    get voiceOn() { return voice.on; },
+    set voiceOn(on) { voice.on = on; onChange(); },
+    skip, leave,
+    open: () => enter(0),
+    async play(id = STEPS[1].id) { await voice.prepare(); enter(STEPS.findIndex((s) => s.id === id)); },
+    // Leertaste und Eingabe: weiter im Film, in einer Aufgabe der nächste Handgriff.
+    press() { if (step()?.aufgabe) solve(); else skip(); },
+    draw(dt, seconds) {
+      time += dt;
+      idle += dt;
+      const { warten, aufgabe, kamera, dauer } = step(), t = warten ? .5 + .5 * Math.sin(time / dauer * Math.PI * 2) : aufgabe ? 0 : Math.min(time / length, 1);
+      moveCamera(kamera, t);
+      drawFrame(dt, seconds, t);
+      drawCaptions(t);
+      if (aufgabe?.art === 'gehen' && walk.position.distanceTo(CAVE) < 1.4) next();
+      else if (!aufgabe && !warten && time >= length) next();
+    },
+  };
+}

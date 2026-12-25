@@ -1,0 +1,102 @@
+// Führt Uhrzeit und Wetter: lässt alles weich übergehen, stellt Sonne, Himmel und Umgebungslicht ein.
+import * as THREE from 'three/webgpu';
+import { hazeNode, klima, skyNode, sunThrough, sunThroughAt } from './klima.js';
+import { createPrecipitation } from './niederschlag.js';
+import { clamp, moodAt, REGLER, WETTER } from './stimmung.js';
+
+const STORE = 'wald-magasti-landschaft', SHADOW = { half: 27, size: 2048, distance: 45 }, NOON = 1.62;
+export const LICHT = { schatten: true, weich: true, wolkenschatten: true, ecken: true, leuchten: true, stufen: true, kontur: true, glatt: true, dunst: true };
+export const QUALITAET = {
+  voll: { weich: true, wolkenschatten: true, ecken: true, leuchten: true, glatt: true, sparsam: false },
+  sparsam: { weich: false, wolkenschatten: false, ecken: false, leuchten: false, glatt: false, sparsam: true },
+};
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// Ohne WebGPU ist das Gerät vermutlich schwächer, dann beginnt das Spiel sparsam.
+export function loadSettings(strong) {
+  const start = { stunde: 10, wetter: 'sonnig', ...LICHT, ...QUALITAET[strong ? 'voll' : 'sparsam'] };
+  for (const key of REGLER) start[key] = WETTER.sonnig[key];
+  try { return { ...start, ...JSON.parse(localStorage.getItem(STORE) ?? '{}') }; } catch { return start; }
+}
+export function saveSettings(settings) { try { localStorage.setItem(STORE, JSON.stringify(settings)); } catch { /* privater Modus: gilt dann nur für diese Seite */ } }
+
+function createSun() {
+  const sun = new THREE.DirectionalLight('#ffffff', 1), { camera } = sun.shadow;
+  sun.colorNode = klima.licht.mul(sunThrough());
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(SHADOW.size, SHADOW.size);
+  Object.assign(camera, { left: -SHADOW.half, right: SHADOW.half, top: SHADOW.half, bottom: -SHADOW.half, near: 1, far: 100 });
+  sun.shadow.bias = -.0015;
+  sun.shadow.normalBias = .05;
+  return sun;
+}
+
+export function createWeather(scene, settings) {
+  const sun = createSun(), sky = new THREE.HemisphereLight('#ffffff', '#ffffff', 1), fall = createPrecipitation();
+  const now = Object.fromEntries(REGLER.map((key) => [key, settings[key]])), key = new THREE.Vector3(), axes = [new THREE.Vector3(), new THREE.Vector3()], UP = new THREE.Vector3(0, 1, 0);
+  let mood = null, lying = settings.schnee > .2 ? settings.schnee : 0, wet = settings.regen > .1 ? 1 : 0, flash = 0, nextFlash = 3;
+  scene.backgroundNode = skyNode();
+  scene.fogNode = hazeNode();
+  scene.add(sun, sun.target, sky, fall.object);
+
+  // Der Schattenausschnitt wandert nur in ganzen Schattenpixeln, sonst flimmern die Ränder.
+  function placeSun(position) {
+    axes[0].crossVectors(UP, key).normalize();
+    axes[1].crossVectors(key, axes[0]);
+    const texel = SHADOW.half * 2 / SHADOW.size, target = sun.target.position.copy(position);
+    for (const axis of axes) { const along = position.dot(axis); target.addScaledVector(axis, Math.round(along / texel) * texel - along); }
+    sun.position.copy(target).addScaledVector(key, SHADOW.distance);
+  }
+
+  function lightning(dt, storm) {
+    flash = Math.max(flash - dt * 2.2, 0);
+    if (calm || !storm || (nextFlash -= dt) > 0) return;
+    flash = .8;
+    nextFlash = 6 + Math.random() * 7;
+  }
+
+  return {
+    get mood() { return mood; },
+    get shown() { return now; },
+    update(dt, position, camera) {
+      const ease = 1 - Math.exp(-dt * 1.8);
+      for (const name of REGLER) now[name] += (settings[name] - now[name]) * ease;
+      mood = moodAt(settings.stunde, now);
+      // Schnee bleibt langsam liegen und taut langsam, nasser Boden trocknet nach.
+      lying += (clamp(now.schnee * 1.25) - lying) * (1 - Math.exp(-dt * (now.schnee > .05 ? .28 : .4)));
+      wet += (clamp(now.regen * 2) - wet) * (1 - Math.exp(-dt * (now.regen > .05 ? .9 : .25)));
+      lightning(dt, WETTER[settings.wetter]?.blitze && now.regen > .5);
+      const speed = .6 + now.wind * 5;
+      klima.zeit.value += dt;
+      klima.drift.value.x += dt * speed;
+      klima.drift.value.y += dt * speed * .35;
+      Object.entries({ wind: now.wind, nass: wet, schnee: lying, regen: now.regen, nebel: now.nebel, wolken: now.wolken, nacht: mood.night, lampen: mood.lamps, wolkenschatten: settings.wolkenschatten ? 1 - clamp((now.wolken - .75) * 4) : 0 })
+        .forEach(([name, value]) => { klima[name].value = value; });
+      klima.sonne.value.fromArray(mood.sun);
+      klima.mond.value.fromArray(mood.moon);
+      klima.sonnenfarbe.value.fromArray(mood.sunColor);
+      klima.licht.value.fromArray(mood.keyLight);
+      klima.zenit.value.fromArray(mood.zenith).addScalar(flash * .25);
+      klima.horizont.value.fromArray(mood.horizon).addScalar(flash * .25);
+      sky.color.setRGB(...mood.skyLight).addScalar(flash * 1.6);
+      sky.groundColor.setRGB(...mood.groundLight);
+      key.fromArray(mood.key);
+      sun.castShadow = settings.schatten;
+      sun.shadow.radius = settings.weich ? 2.4 : 0;
+      placeSun(position);
+      fall.update(position, camera, now.schnee);
+    },
+    // Dasselbe Licht für die gemalte Paula: Richtung im Bildraum, Farben im Farbraum des Bildes.
+    lightFor(position, camera, lamps = [0, 0, 0]) {
+      const [x, y, z] = [0, 1, 2].map((i) => new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, i)), dir = [key.dot(x), -key.dot(y), key.dot(z)];
+      const through = sunThroughAt(position.x, position.z), tone = (v) => Math.min((v / NOON) ** .45, 1.25);
+      const around = mood.skyLight.map((c, i) => c * .8 / Math.PI + flash * .5 + lamps[i]), full = around.map((c, i) => c + mood.keyLight[i] * through / Math.PI);
+      const ambient = around.map((c) => tone(c * 1.15)), color = full.map((c, i) => tone(c * 1.15) - ambient[i]);
+      return {
+        ambient, color, direction: key,
+        onSurface: (px, py, pz, nx, ny) => clamp((dir[0] * nx + dir[1] * ny + dir[2] * Math.sqrt(Math.max(0, 1 - nx * nx - ny * ny)) + .45) / 1.2),
+        onPlane: () => .7, tint: (light) => ambient.map((c, i) => c + color[i] * light),
+      };
+    },
+  };
+}

@@ -1,0 +1,18 @@
+{
+  "outfits": [
+    {
+      "id": "werkstatt",
+      "name": "Werkstatt"
+    }
+  ],
+  "schichten": [
+    {
+      "id": "brille",
+      "name": "Schweißerbrille"
+    },
+    {
+      "id": "helm",
+      "name": "Schutzhelm"
+    }
+  ]
+}

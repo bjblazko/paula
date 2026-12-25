@@ -1,0 +1,81 @@
+:root {
+  color-scheme: dark;
+  --bg: #161718; --bg-3: #28292B; --line: #333538; --line-strong: #6E706C;
+  --fg: #EDEDE8; --fg-2: #C2C3BE; --fg-3: #9C9E99; --accent: #F07A2A;
+  --bar-h: 7rem;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 400 .9375rem/1.45 "IBM Plex Sans", system-ui, sans-serif; }
+[hidden] { display: none !important; }
+#app { height: 100vh; height: 100dvh; display: grid; grid-template-columns: minmax(0, 1fr); }
+#app.with-studio { grid-template-columns: minmax(0, 1fr) 22rem; }
+main { min-width: 0; min-height: 0; display: grid; align-content: center; justify-items: center; container-type: size; }
+.stage { position: relative; width: min(100cqw, calc((100cqh - var(--bar-h)) * 16 / 9)); aspect-ratio: 16 / 9; background: #000; overflow: hidden; }
+.free .stage { width: 100cqw; height: 100cqh; aspect-ratio: auto; }
+.free .stage canvas { cursor: grab; touch-action: none; }
+.free .stage canvas:active { cursor: grabbing; }
+.stage canvas:focus-visible { outline: 2px solid var(--fg); outline-offset: -4px; }
+.stage p { position: absolute; left: 1rem; bottom: 1rem; margin: 0; padding: .25rem .5rem; border-radius: 2px; background: var(--bg); font-size: .8125rem; color: var(--fg-2); pointer-events: none; }
+#note { max-width: 30rem; padding: .5rem .75rem; font-size: 1.0625rem; color: var(--fg); }
+canvas, svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+canvas { image-rendering: pixelated; }
+#film { pointer-events: none; }
+.telling { touch-action: none; }
+#erzaehlt { width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
+svg { pointer-events: none; }
+.building { cursor: crosshair; touch-action: none; }
+line { stroke-linecap: round; }
+.ghost { stroke: #F4F4F0; stroke-dasharray: 8 8; }
+.hint { stroke: #F4F4F0; fill: none; stroke-width: 4; }
+line.hint { stroke-dasharray: 18 14; stroke-width: 6; }
+.pressure { stroke: #F5AA1C; }
+.tension { stroke: #F4F4F0; stroke-dasharray: 14 12; }
+.node { fill: #F4F4F0; stroke: #1E1F21; stroke-width: 3; }
+.anchor { fill: #9C9E99; }
+.bar { min-height: var(--bar-h); display: flex; flex-wrap: wrap; align-items: flex-end; align-content: center; justify-content: center; gap: .75rem 1.5rem; padding: .75rem 1rem; }
+.actions { display: flex; gap: .5rem; align-self: end; }
+.actions button { height: 2.25rem; padding: 0 1rem; border: 1px solid var(--line-strong); border-radius: 4px; background: none; color: var(--fg); font: inherit; cursor: pointer; }
+#go { min-width: 7.5rem; }
+.actions .primary { background: var(--accent); border-color: var(--accent); color: #1E1F21; font-weight: 600; }
+.actions button:disabled { opacity: .45; cursor: default; }
+.actions button:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
+.bar [role=group] > span { display: block; font-size: .8125rem; color: var(--fg-2); margin-bottom: .25rem; }
+.segments { display: flex; height: 2.25rem; border: 1px solid var(--line-strong); border-radius: 4px; overflow: hidden; }
+.segments button { border: 0; padding: 0 .75rem; background: none; color: var(--fg-2); font: inherit; cursor: pointer; }
+.segments button + button { border-left: 1px solid var(--line-strong); }
+.segments button:hover:enabled { background: var(--bg-3); }
+.segments button[aria-pressed=true] { background: var(--fg); color: var(--bg); font-weight: 500; }
+.segments button:disabled { opacity: .45; cursor: default; }
+.segments button:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
+.bar p { margin: 0; font-size: .8125rem; color: var(--fg-2); max-width: 24rem; }
+@media (pointer: coarse) { .segments, .actions button { height: 2.75rem; } }
+.bar a { color: var(--fg); }
+
+@media (max-width: 80rem) { :root { --bar-h: 9.5rem; } }
+
+/* Studio */
+.panel { overflow-y: auto; padding: 1rem; border-left: 1px solid var(--line); }
+.panel h2 { margin: 1.25rem 0 .5rem; font-size: .8125rem; font-weight: 500; color: var(--fg-2); }
+.choices { display: flex; flex-wrap: wrap; gap: .25rem; }
+.panel button { height: 1.875rem; padding: 0 .625rem; border: 1px solid var(--line-strong); border-radius: 4px; background: none; color: var(--fg); font: inherit; font-size: .875rem; cursor: pointer; }
+.panel button:hover { background: var(--bg-3); }
+.panel button[aria-pressed=true] { background: var(--fg); color: var(--bg); font-weight: 500; }
+.panel button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (pointer: coarse) { .panel button, .panel nav a { min-height: 2.75rem; } }
+.panel nav { display: flex; gap: 1.25rem; padding-bottom: .75rem; border-bottom: 1px solid var(--line); }
+.panel nav a { padding: .25rem 0; color: var(--fg-2); text-decoration: none; }
+.panel nav a:hover { color: var(--fg); text-decoration: underline; }
+.panel nav a[aria-current] { color: var(--fg); font-weight: 600; box-shadow: 0 2px 0 var(--fg); }
+.panel nav a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.sliders { margin-top: .75rem; display: grid; gap: .5rem; }
+.sliders[hidden] { display: none; }
+.sliders label { display: grid; grid-template-columns: 7rem 1fr 3rem; align-items: center; gap: .75rem; font-size: .875rem; }
+.sliders input { width: 100%; margin: 0; accent-color: var(--fg); }
+.sliders input[type=color] { width: 3.5rem; height: 1.875rem; padding: 2px; border: 1px solid var(--line-strong); border-radius: 4px; background: none; }
+.sliders output { text-align: right; font-variant-numeric: tabular-nums; color: var(--fg-2); }
+.sliders input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.panel p { margin: .5rem 0 0; font-size: .8125rem; color: var(--fg-2); }
+.stats { margin: 0; display: grid; grid-template-columns: 1fr auto; gap: .125rem .75rem; font-size: .8125rem; }
+.stats dt { color: var(--fg-2); }
+.stats dd { margin: 0; text-align: right; font-family: "IBM Plex Mono", ui-monospace, monospace; font-variant-numeric: tabular-nums; }
+@media (max-width: 56rem) { #app.with-studio { grid-template-columns: minmax(0, 1fr); grid-template-rows: 55vh minmax(0, 1fr); } .panel { border-left: 0; border-top: 1px solid var(--line); } }

@@ -1,0 +1,209 @@
+# Architecture of Wald Magasti
+
+Structured after [arc42](https://arc42.org). Last updated: 2026-12-24.
+
+## 1. Introduction and goals
+
+A tinkering game for girls aged about 8 to 16. Children build something, try it, watch it fail in a funny way and improve it.
+
+| Priority | Quality goal | Meaning |
+|---|---|---|
+| 1 | Joyful look and motion | The painted pixel style stays intact while everything moves smoothly, about 60 frames per second on the main device |
+| 2 | Works anywhere, offline | Starts from a single local file; no account, no server, no internet |
+| 3 | Freedom to change | Characters, places, weather and rules can be exchanged separately |
+| 4 | Low threshold | A child can play without reading long texts or fearing to lose |
+
+Stakeholders: the player, the author (designs, directs, tests in the studio), and later contributors once the project is open source.
+
+## 2. Constraints
+
+- Browser only, WebGPU preferred. If a backend ever becomes unavoidable, it is written in Go.
+- Main device: MacBook Neo. Also: iPad 10 and 13, Fire tablets 8 and 10, iPhone 12, Motorola Edge 60 Neo.
+- Saves stay on the device. No synchronisation and no sharing for now.
+- No monsters, weapons, killing, survival stress or countdowns; no lecturing.
+- Game texts in German and English, documentation in English.
+- A license check is required before anything is published.
+
+## 3. Context and scope
+
+```mermaid
+flowchart LR
+  player([Player]) -->|mouse, touch, keys| game[Wald Magasti<br>in the browser]
+  author([Author]) -->|F2| studio[Studio] --- game
+  author -->|painted sheets| tools[Image tools] -->|generated parts| game
+  game <-->|save game, settings| storage[(Browser storage)]
+  game <-->|export, import| file[/Save file/]
+```
+
+The running game makes no network requests of its own. The web app version loads its files once from web space and keeps them.
+
+## 4. Solution strategy
+
+| Goal | Approach | Decision |
+|---|---|---|
+| Look | Low-resolution rendering, stepped light, one-pixel outlines; painted characters cut into parts | [ADR 1](adr/0001-three-js-as-drawing-layer.md), [ADR 6](adr/0006-painted-characters.md) |
+| Freedom to change | Game rules know nothing about graphics | [ADR 2](adr/0002-core-without-graphics.md) |
+| Offline | One self-contained HTML file, also used as web app | [ADR 4](adr/0004-single-file-and-web-app.md) |
+| Weaker devices | WebGL 2 as automatic replacement, adjustable quality | [ADR 5](adr/0005-webgpu-with-webgl-fallback.md) |
+
+## 5. Building block view
+
+```mermaid
+flowchart TD
+  start[start.js] --> geschichte & spiel & studio & landschaft & technik
+  studio --> figur & landschaft & kern
+  spiel & orte & geschichte --> bewegung
+  geschichte --> orte & spiel & technik
+  spiel --> orte & figur & landschaft & technik & kern
+  orte --> landschaft & technik & figur & kern
+  figur --> technik
+  landschaft --> lib[three.js]
+  orte --> physik
+  physik --> rapier[Rapier]
+  physik --> kern
+  technik --> landschaft
+  technik --> lib
+```
+
+| Block | Responsibility |
+|---|---|
+| `start.js` | Creates renderer and game, decides from the address what is shown, runs the frame loop |
+| `kern` | Truss physics, plan of the marble run, terrain shape, save game format. Plain calculations, testable without a browser |
+| `physik` | Free rigid bodies with Rapier: balls, slats, ground, bell. No graphics, tested in Node |
+| `bewegung` | Walking, rolling, falling, and how Pip follows Paula |
+| `spiel` | Bridge game: phases, cast, blueprint, Paula's mood and gaze, translated texts |
+| `geschichte` | The opening: script as a list of steps, player for camera, tasks, captions and voice |
+| `orte` | Places: evening forest, workshop, valley with bridge, marble run |
+| `figur` | Characters: skeleton, poses, cut parts, painting; the 3D robot |
+| `landschaft` | Time of day and weather to light, sky, fog, rain, snow |
+| `studio` | Developer mode: panels, free camera, character stage, statistics |
+| `technik` | Renderer with effects, shared look, fixed cameras, file access |
+
+Rule: `kern` imports nothing outside `kern`. Known blemish: `technik/look.js` and `landschaft/klima.js` belong together closely, because every outdoor material reacts to weather.
+
+### Characters
+
+```mermaid
+flowchart LR
+  pose[Pose] --> skeleton[Skeleton in space] --> view[Nearest painted view<br>for each part] --> bend[Bend and place parts] --> sort[Sort by depth] --> light[Light each pixel] --> picture[Picture]
+```
+
+The studio shows the picture directly. In the game it becomes a texture on an upright board that faces the camera; a second, invisible board faces the sun and casts the shadow.
+
+## 6. Runtime view
+
+### The opening
+
+`src/geschichte/script.js` lists every step: place, camera from and to, Paula, spoken line, state of the place. A step is either film (runs for a time) or a task (waits for the player). `story.js` plays the list and then hands over to the bridge game.
+
+```mermaid
+flowchart LR
+  title[Title] --> forest[Forest at dusk<br>film] --> light([Tap the light]) --> fall[Fall into the workshop] --> lamp([Tap the lamp]) --> wheel([Give Pip his wheel]) --> gear([Insert the gear]) --> lever([Pull the lever]) --> valley[Stone Age valley<br>film] --> bridge[Bridge game]
+```
+
+If nothing happens for three seconds, a task marks what to touch. Space or Enter performs the step, so a mouse is not required. The film can be skipped up to the next task.
+
+### One attempt
+
+```mermaid
+stateDiagram-v2
+  [*] --> bauen
+  bauen --> fahrt: drive
+  fahrt --> geschafft: reaches the other bank
+  fahrt --> platsch: bridge breaks, falls into the water
+  platsch --> bauen: rebuild
+  geschafft --> bauen: rebuild
+```
+
+### One frame outdoors
+
+```mermaid
+sequenceDiagram
+  participant L as start.js
+  participant G as Bridge game
+  participant K as Truss physics
+  participant W as Weather
+  participant P as Pipeline
+  L->>G: draw(time step)
+  G->>G: move Paula, Pip follows
+  G->>K: advance in small steps
+  K-->>G: forces, broken beams
+  G->>W: update sun, sky, wind, wetness
+  G->>G: paint Paula in the current light
+  G->>P: render scene
+  P->>P: shadows, colours, dark corners, glow, outlines
+```
+
+## 7. Deployment view
+
+```mermaid
+flowchart LR
+  source[Source folder] -->|npm run bauen| build[werkzeuge/bauen.mjs]
+  build --> single[dist/wald-magasti.html]
+  build --> web[dist/web]
+  single -->|double-click| browser1[Browser, offline]
+  web -->|HTTPS web space| browser2[Browser] -->|service worker| offline[Installed app, offline]
+```
+
+- The single file is about 14 MB and contains code, images and license texts.
+- Browsers block separate modules and images for pages opened from disk, which is why everything is embedded.
+- The service worker keeps one version. A changed build gets a new version name; it is loaded in the background and used once the old version is closed.
+
+## 8. Cross-cutting concepts
+
+- **Pixel grid.** Outdoor scenes are drawn at a height of 540 pixels and enlarged without smoothing. Textures use 32 pixels per unit.
+- **Object numbers.** Every object writes a number into a second image. Outlines appear where the number changes; the ground and painted characters have none.
+- **Fog.** The amount depends on how much air lies between the camera and a point, averaged over height because fog is denser near the ground. So visibility only drops with distance. The amount is stored next to the object number, and outlines and dark corners fade with it. The building view uses a fixed distance, because its camera is placed artificially far away.
+- **Weather.** All outdoor materials read the same values (`klima`): wind, wetness, snow, cloud shadow, night. Changes blend smoothly.
+- **Quality.** Each effect can be switched off. "Sparsam" switches off the expensive ones and paints Paula every second frame; it is the default when WebGPU is missing.
+- **Two kinds of physics.** Building snaps to a grid. The bridge keeps its own truss calculation because it explains why a beam breaks. Balls, slats and the bell are rigid bodies in Rapier, stepped 120 times a second, at most twelve balls. The two do not influence each other yet. Rapier starts when the marble run is opened for the first time.
+- **Paula and Pip.** Both are separate bodies with their own movement and weight. The player walks with Paula; Pip follows her trail, so he uses the same bridge, and stops at an edge. The bridge can break under either of them.
+- **Developer mode.** Off by default: no studio and no link to it. F2 switches it on and off, as does the button in the studio; opening the address with `#studio` switches it on, for devices without a keyboard. The browser remembers the choice.
+- **Tree designs.** `src/orte/trees.js` holds eight numbered designs for the glowing trees; the studio shows them under "Versuche" → "Bäume" (`?versuch=baeume`, optional `&baum=1..8&zeit=tag&licht=aus`). Each tree has a life value from 0 to 1: as it falls, the light retreats from the crown into the root. They are candidates; the forest still uses its first trees.
+- **Experiments.** The marble run is a test bench for free physics. It is opened in the studio and is not part of the game.
+- **Narration.** German lines are spoken by a synthetic voice and stored as MP3 files; English shows text only. The text on screen and the spoken text must be identical, `npm test` checks this. New lines: edit `quellen/stimme/texte.json`, run `sprechen.py` on a machine with a graphics card, then `node werkzeuge/stimme.mjs`.
+- **Saving.** Bridge and marble run are saved after every change. The format has a version number; damaged or foreign files are rejected without changing anything.
+- **Languages.** Player texts are in `src/spiel/texts.js`. A test ensures that both languages are complete.
+- **Accessibility.** Reduced motion switches off lightning, camera moves in the story and the flicker in the workshop. Controls have labels and a visible focus.
+
+## 9. Architecture decisions
+
+See the [decision records](adr/README.md).
+
+## 10. Quality requirements
+
+Measured on 2026-12-24 on a MacBook Neo (A18 Pro) in Chrome without a visible window, 1440 × 980, one run each.
+
+| Scenario | Target | Measured |
+|---|---|---|
+| Building outdoors, full quality | 60 fps | 60 fps, 6.0 ms CPU time per frame |
+| Free look in the landscape | 60 fps | 60 fps, 11.4 ms |
+| Building outdoors, "Sparsam" | below full quality | 60 fps, 4.6 ms |
+| Character stage, full window | 60 fps | 49 to 60 fps, 11.8 to 20.3 ms |
+| Landscape on a CPU slowed down six times | playable, 30 fps | 25 to 27 fps, before "Sparsam" existed |
+| Start from local file | works | works, with WebGPU and with WebGL 2 |
+| Reload the web app without server | works | works |
+
+No tablet or phone has been measured yet.
+
+## 11. Risks and technical debt
+
+Maintained in the [improvement documentation](../aim42/improvement.md).
+
+## 12. Glossary
+
+Code and folders use German terms, as the project language is German.
+
+| Term | Meaning |
+|---|---|
+| Ansicht | One of the eight painted sides of a character |
+| Bogen | Painted sheet with all views of a character |
+| Fahrt, Platsch, Geschafft | Phases: crossing, fallen into the water, made it |
+| Figur | Character |
+| Klima | Shared weather values for all outdoor materials |
+| Ort | Place, such as the valley or the workshop |
+| Outfit, Schicht | Clothing set; extra layer such as a helmet |
+| Quellen | Painted originals |
+| Schnitt | Lines along which a character is cut into parts |
+| Sparsam | Economical quality level |
+| Werkzeuge | Tools |
