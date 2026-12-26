@@ -6,7 +6,7 @@
 
 *Wald Magasti* (Magasti Forest) is a browser game about building, tinkering and trying again. Princess Paula would rather build things than sit in the castle. When the glowing trees go dark, she finds a workshop under a root, a round robot called Pip, and a machine that travels through time. There are no monsters, no countdowns and no way to lose. The music and all sounds are computed while you play and follow place, weather and events.
 
-The game is in an early state: a playable opening with German narration, one valley with a bridge to build, in German and English. **Wald Magasti** is the title shown in the game; `paula` is the name of the project.
+The game is in an early state: a playable opening with narration, one valley with a bridge to build, all in German and English. **Wald Magasti** is the title shown in the game; `paula` is the name of the project.
 
 | Build a bridge and see which beams carry the load | On the phone |
 |---|---|
@@ -26,7 +26,7 @@ The game is in an early state: a playable opening with German narration, one val
 | Go back a chapter | ☰ in the corner, then ◀ and ▶. You can keep your bridge or reset everything. |
 | Change language, voice, music, sounds, picture, weather | ☰ Menu, Settings |
 
-It is made for current browsers on computers, tablets and phones. So far it has been tested in Chrome, including simulated phones and tablets, but not yet in Safari or on real devices. Once opened, it also works offline; "Add to Home Screen" installs it. [One single file](https://bjblazko.github.io/paula/paula.html) (14 MB) can be saved and started by double-click.
+It is made for current browsers on computers, tablets and phones. So far it has been tested in Chrome, including simulated phones and tablets, but not yet in Safari or on real devices. Once opened, it also works offline; "Add to Home Screen" installs it. [One single file](https://bjblazko.github.io/paula/paula.html) (17 MB) can be saved and started by double-click.
 
 ## Development
 

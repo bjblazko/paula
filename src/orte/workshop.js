@@ -6,6 +6,7 @@ import { paintedLight } from '../figur/lichtkanten.js';
 import { klima } from '../landschaft/klima.js';
 import { createFollower } from '../bewegung/follower.js';
 import { block, idOutput, mesh, newId, ON_GROUND, seeded, toon, wood } from '../technik/look.js';
+import { createTimeClock } from './zeituhr.js';
 import { BRASS, DARK_WOOD, earth, gear, limb, MOSS, rock } from './formen.js';
 
 const ROOM = { x: 10, back: -6.5, front: 7, high: 9 }, IRON = '#4b4a4e', LAMP = new THREE.Vector3(-.6, 5.4, .6);
@@ -149,12 +150,15 @@ function createMachine() {
 const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
 
 export function createWorkshop(settings) {
-  const scene = new THREE.Scene(), robot = createRobot(), pip = new THREE.Group(), lantern = createLantern(), machine = createMachine();
+  const scene = new THREE.Scene(), robot = createRobot(), pip = new THREE.Group(), lantern = createLantern(), machine = createMachine(), clock = createTimeClock(.72);
   const follower = createFollower(), looseWheel = createWheel(0), looseGear = gear(MAIN.radius, MAIN.teeth, .2), state = { lampe: 1, rad: true, wach: true, zahnrad: true, hebel: 0, kraft: 0 };
   let lit = 1, turned = 0, swinging = 0, glow = 1, portal = 0;
   scene.background = new THREE.Color('#0b0708');
   pip.add(robot.object);
-  scene.add(createShell(), createMoss(), createFurniture(), lantern.object, createDust(lantern.power), machine.object, pip, looseWheel, looseGear);
+  clock.object.position.set(PORTAL.x, PORTAL.y + 3.5, PORTAL.z + .5);
+  // Kleinkram, der beim Zeitsprung zu schweben beginnt.
+  const loose = [[.42, 8, '#a97f35', -1.2, 2.2], [.3, 7, BRASS, 5.4, 1.4], [.36, 8, '#3f8078', 2.2, 3], [.26, 6, BRASS, -.2, .4]].map(([r, teeth, look, x, z], i) => { const part = gear(r, teeth, .12, look); part.position.set(x, .1, z); part.rotation.x = -Math.PI / 2; return { part, i }; });
+  scene.add(createShell(), createMoss(), createFurniture(), lantern.object, createDust(lantern.power), machine.object, clock.object, ...loose.map(({ part }) => part), pip, looseWheel, looseGear);
 
   // Die Lampe wirft Schatten, die mit ihr schwingen. Vorher flackert nur das Ofenfeuer durch den Raum.
   const around = new THREE.HemisphereLight('#7f9ad8', '#2a2026', .5), key = new THREE.SpotLight('#ffcf8c', 0, 40, 1.22, .55, .9), warm = new THREE.PointLight('#ffa64a', 0, 17, 1.2), stove = new THREE.SpotLight('#ff6a24', 0, 26, 1.2, .7, 1.1), embers = new THREE.PointLight('#ff7a2e', 0, 7, 1.4), mossLight = new THREE.PointLight(MOSS, 16, 14, 1.3);
@@ -180,7 +184,13 @@ export function createWorkshop(settings) {
   function showPip() { pip.position.copy(follower.state.position); pip.rotation.y = follower.state.yaw; }
 
   return {
-    scene, robot, follower,
+    scene, robot, follower, clock,
+    // high: wie hoch alles schwebt, 0 liegt am Boden.
+    float(high, time) {
+      robot.object.position.y = high * .8;
+      robot.object.rotation.x = high * .16 * Math.sin(time * 1.1);
+      for (const { part, i } of loose) { part.position.y = .1 + high * (1 + i * .45); part.rotation.set(-Math.PI / 2 + high * time * .5, high * time * (.3 + i * .1), 0); }
+    },
     lamp: LAMP, slot: SLOT, lever: LEVER.clone().add(new THREE.Vector3(0, 1.4, .1)), portal: PORTAL, wheel: looseWheel, gear: looseGear, home: { wheel: WHEEL_PLACE, gear: GEAR_PLACE },
     get hub() { return robot.wheels[1].getWorldPosition(new THREE.Vector3()).setY(.5); },
     // Welche Teile schon an ihrem Platz sind. Ohne Rad liegt Pip an seinem Schlafplatz.

@@ -7,6 +7,7 @@ import { chapterAt, CHAPTERS, STEPS } from './geschichte/script.js';
 import { createStory, SMALL } from './geschichte/story.js';
 import { sound, unlockSound } from './klang/klang.js';
 import { createEar } from './klang/lage.js';
+import { createTimeStream } from './orte/zeitstrom.js';
 import { createForest } from './orte/forest.js';
 import { createWorkshop } from './orte/workshop.js';
 import { createBridgeGame } from './spiel/bridge-game.js';
@@ -54,10 +55,10 @@ async function start() {
   applyLink(settings);
   if (params.has('qualitaet')) setQuality(settings, settings.qualitaet, pipeline.isWebGPU);
   const workshop = createWorkshop(settings), game = await createBridgeGame({ pipeline, stage, settings, params, workshop });
-  const story = createStory({ stage, canvas: $('film'), status: $('erzaehlt'), pipeline, game, settings, places: { wald: createForest(settings), werkstatt: workshop }, onChange: () => showBars() });
+  const story = createStory({ stage, canvas: $('film'), status: $('erzaehlt'), pipeline, game, settings, places: { wald: createForest(settings), werkstatt: workshop, zeitstrom: createTimeStream() }, onChange: () => showBars() });
   const listen = createEar({ story, game, workshop });
   unlockSound();
-  let awake = navigator.userActivation?.hasBeenActive ?? false;
+  let awake = false;
   let route = readRoute(), figures = null, figureEnd = null, grid = { w: GRID.w, h: GRID.h };
   const number = (key) => (params.has(key) ? { [key]: +params.get(key) } : {});
   const lookAround = createLookAround($('world'), () => route.area === 'landschaft' && game.ort === 'tal', { ...number('turn'), ...number('tilt'), ...number('distance') });
@@ -144,22 +145,19 @@ async function start() {
     stage.classList.toggle('telling', telling);
     game.setActive(playing && !story.active && !menu.open);
   }
-  // Vor dem ersten Tippen darf ein Browser nichts abspielen. Darum steht am Anfang nur ein Startknopf, danach beginnt das Titellied.
-  function wake(event) {
-    if (awake) return;
-    awake = true;
-    if (event.type === 'keydown' && story.step === 'titel') { event.preventDefault(); event.stopPropagation(); } // diese Taste weckt nur
-    showBars();
-  }
-  for (const type of ['click', 'keydown']) addEventListener(type, wake, { capture: true });
-  $('begin').addEventListener('click', () => story.play());
+  // Am Anfang wählt man die Sprache. Dieses erste Tippen braucht der Browser ohnehin, bevor er etwas abspielt; danach beginnt das Titellied.
+  $('weckleiste').addEventListener('click', ({ target }) => { if (!target.closest('button')) return; awake = true; showBars(); $('begin').focus({ preventScroll: true }); });
+  // Die Geschichte beginnt immer mit leerer Baustelle. „Direkt ins Tal“ macht mit dem gespeicherten Bau weiter.
+  const beginStory = () => { game.reset(); story.play(); };
+  $('begin').addEventListener('click', beginStory);
   $('valley').addEventListener('click', () => story.leave());
   $('skip').addEventListener('click', () => story.skip());
   for (const button of document.querySelectorAll('[data-stimme]')) button.addEventListener('click', () => { story.voiceOn = button.dataset.stimme === 'an'; });
   addEventListener('keydown', (event) => {
     if (!story.active || menu.open || route.area !== 'spiel' || event.repeat || event.target.closest?.('button, a, input') || !['Enter', 'Space'].includes(event.code)) return;
     event.preventDefault();
-    if (story.step === 'titel') story.play(); else story.press();
+    if (story.step === 'titel' && !awake) return; // erst die Sprache
+    if (story.step === 'titel') beginStory(); else story.press();
   });
 
   function follow() {

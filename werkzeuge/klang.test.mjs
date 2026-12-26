@@ -43,6 +43,6 @@ test('Große Momente passen in jede Tonart, enden rechtzeitig und führen zurüc
 test('Der Zeitsprung setzt sofort ein', () => { const { band } = perform((t) => ({ thema: t < 20 ? 'werkstatt' : 'zeit', film: true }), 20.2); assert.equal(band.theme, 'zeit'); });
 test('Jedes Geräusch, das irgendwo gerufen wird, gibt es auch', () => {
   const source = (path) => readFileSync(new URL(`../src/${path}`, import.meta.url), 'utf8'), recipes = [...source('klang/effekte.js').matchAll(/^ {4}(\w+)\(/gm)].map(([, name]) => name);
-  const called = [...['spiel/bridge-game.js', 'spiel/marble-game.js', 'landschaft/wetter.js', 'klang/lage.js', 'klang/geraeusche.js'].flatMap((path) => [...source(path).matchAll(/\b(?:ton|sometimes)\('(\w+)'/g)].map(([, name]) => name)), 'balken', ...STEPS.flatMap(({ ton, aufgabe }) => [ton, aufgabe?.ton].filter(Boolean))];
+  const called = [...['spiel/bridge-game.js', 'spiel/marble-game.js', 'landschaft/wetter.js', 'klang/lage.js', 'klang/geraeusche.js'].flatMap((path) => [...source(path).matchAll(/\b(?:ton|sometimes)\('(\w+)'/g)].map(([, name]) => name)), 'balken', ...STEPS.flatMap(({ ton, aufgabe, toene = [] }) => [ton, aufgabe?.ton, ...toene.map(([, name]) => name)].filter(Boolean))];
   for (const name of called) assert.ok(recipes.includes(name), name);
 });

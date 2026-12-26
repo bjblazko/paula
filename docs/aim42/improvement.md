@@ -62,3 +62,4 @@ flowchart LR
 | 2026-12-25 | Full-screen picture with a small menu button, no "Go" button, marks and held things always in the right layer, moving light and passing time |
 | 2026-12-26 | Paula brighter, with coloured edges from the lights around her |
 | 2026-12-26 | Live music and sounds that follow the game |
+| 2026-12-26 | Longer opening with open questions, first time travel with date clock and time stream, dramatic end of the tree's light, whirl into the tree, narration with moods in German and English, language choice before the title song; starting the story clears the building site |

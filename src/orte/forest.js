@@ -128,11 +128,25 @@ function createFireflies() {
   return flies;
 }
 
+// Wenn der Baum erlischt, rieseln seine letzten Lichtfunken aus der Krone. age: Sekunden seit dem Erlöschen, darunter ist nichts zu sehen.
+function createSparks() {
+  const count = 170, age = uniform(-1), material = new THREE.MeshBasicNodeMaterial({ fog: false }), i = float(instanceIndex), chance = (n) => hash(i.add(n * 523 + 90));
+  const angle = chance(1).mul(6.283), out = chance(2).sqrt().mul(6.5), late = chance(5).mul(.7), t = age.sub(late).max(0), life = float(1).sub(t.div(chance(3).mul(1.6).add(1.7))).max(0);
+  const home = vec3(sin(angle).mul(out), chance(4).mul(6).add(10.5), sin(angle.add(1.571)).mul(out)), drift = vec3(sin(t.mul(2.2).add(angle)).mul(.5), t.mul(t).mul(-.75).sub(t.mul(.5)), sin(t.mul(1.7).add(angle.mul(3))).mul(.5));
+  material.positionNode = positionLocal.mul(life.mul(step(0, age))).add(home).add(drift);
+  material.colorNode = mix(color('#ff5a9a'), color('#fff0c0'), life).mul(life.mul(1.2).add(.4));
+  material.mrtNode = idOutput(0);
+  const sparks = new THREE.InstancedMesh(new THREE.BoxGeometry(.16, .16, .16), material, count);
+  for (let k = 0; k < count; k++) sparks.setMatrixAt(k, new THREE.Matrix4());
+  sparks.frustumCulled = sparks.visible = false;
+  return { object: sparks, set(value) { age.value = value; sparks.visible = value >= 0 && value < 4.5; } };
+}
+
 export function createForest(settings) {
   const scene = new THREE.Scene(), evening = { ...settings, wetter: 'sonnig', wolken: .3, regen: 0, schnee: 0, nebel: .1, wind: .3, stunde: 18 };
-  const weather = createWeather(scene, evening), old = createPaulasTree(), brook = createBrook(), woods = createWoods();
+  const weather = createWeather(scene, evening), old = createPaulasTree(), brook = createBrook(), sparks = createSparks(), woods = createWoods();
   let share = 1;
-  scene.add(createGround(), brook, ...woods.map(({ object }) => object), old.object, createCastle(), createFireflies(),
+  scene.add(createGround(), brook, sparks.object, ...woods.map(({ object }) => object), old.object, createCastle(), createFireflies(),
     createTufts((x, z) => (Math.hypot(x, z) > 7 && Math.abs(x - brookX(z)) > 2.6 && Math.hypot((x + 2) / 9, (z - 9) / 5) > .9 ? forestHeight(x, z) : null)));
   return {
     scene,
@@ -143,7 +157,8 @@ export function createForest(settings) {
       { position: WOODS, color: [.3, .85, .9], strength: .6 * weather.mood.lamps, reach: 40 }, // der leuchtende Wald hinter ihr
     ]),
     // stunde: Uhrzeit am Abend, leuchten: wie hell Paulas Baum ist, wasser: wie voll der Bach ist, licht: Schein unter der Wurzel.
-    show({ stunde, leuchten, wasser, licht }) {
+    show({ stunde, leuchten, wasser, licht, funken = -1 }) {
+      sparks.set(funken);
       evening.stunde = stunde;
       evening.leuchten = THREE.MathUtils.clamp(leuchten, 0, 1);
       brook.position.y = -.95 + wasser * .7;

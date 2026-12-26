@@ -12,6 +12,8 @@ const PROBEN = {
   titel: [[0, { ...OUT, thema: 'titel', wald: 1, nacht: .6, bach: .4, film: true }]],
   wald: [[0, { ...OUT, thema: 'wald', wald: 1, nacht: .8, bach: .4, film: true }]],
   werkstatt: [[0, { ...IN, thema: 'werkstatt', nacht: 1 }], [10, { ...IN, thema: 'werkstatt', nacht: 0, drehen: .15 }, 'klick'], [18, null, 'zahnrad'], [22, null, 'hebel'], [23, { ...IN, thema: 'zeit', kraft: 1, drehen: 1.15 }, 'sprung']],
+  erloeschen: [[0, { ...OUT, thema: 'wald', wald: 1, nacht: .8, bach: .4, film: true }], [6, null, 'zischen'], [8, { ...OUT, thema: 'wald', wald: 1, nacht: .8, bach: .3, film: true, stille: true }, 'zischen'], [9, null, 'zischen'], [11, null, 'erloeschen']],
+  zeitsprung: [[0, { ...IN, thema: 'werkstatt', nacht: 0, film: true }], [4, { ...IN, thema: 'zeit', kraft: 1, drehen: 1.15, film: true }, 'anlaufen'], [14, { draussen: 0, thema: 'zeit', film: true }, 'sprung']],
   momente: [[0, { ...IN, thema: 'werkstatt', nacht: 0, film: true }], [5, null, '!staunen'], [13, null, '!tusch'], [19, null, '!froh'], [24, { ...OUT, thema: 'tal' }, '!ankunft']],
   tal: [[0, { ...OUT, thema: 'tal', bach: .6, bauen: 1 }, 'balken'], [12, { ...OUT, thema: 'tal', bach: .8, spannung: .8 }, 'knarren'], [20, { ...OUT, thema: 'tal', bach: .8 }, 'knacks'], [21, null, 'platsch'], [24, null, 'schritt']],
   gewitter: [[0, { ...OUT, thema: 'tal', wind: 1, regen: 1, bach: .5 }], [8, null, 'donner'], [18, null, 'donner']],

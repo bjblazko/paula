@@ -17,6 +17,6 @@ The author asked for calm music that follows what happens, in the spirit of iMUS
 
 ## Consequences
 
-- Nothing is heard before the first tap or key press; browsers require that. So the title first shows only "Tap to start"; that tap starts the title song.
+- Nothing is heard before the first tap or key press; browsers require that. So the title first asks for the language, every time; that tap starts the title song.
 - `npm run klangprobe` renders samples offline and measures loudness. It cannot judge beauty; that takes ears.
 - The narrator stays a recording ([ADR 10](0010-opening-as-script.md)).

@@ -53,8 +53,6 @@ main :is(button, a) { pointer-events: auto; }
 [data-ready] #note { animation: verblassen 1s 11s forwards; }
 @keyframes verblassen { to { opacity: 0; } }
 #app:not(.kleines-bild) #erzaehlt { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
-@media (prefers-reduced-motion: no-preference) { #wecken { animation: atmen 1.8s ease-in-out infinite alternate; } }
-@keyframes atmen { to { opacity: .55; } }
 #app:not(.kleines-bild) :is(#titelleiste, #weckleiste) { margin-bottom: 4vh; }
 @media (max-width: 40rem), (max-height: 36rem) { #undo .wort { display: none; } .zeichen { display: inline; } }
 @media (max-height: 36rem) and (orientation: landscape) { #fuss { flex-direction: row; justify-content: center; align-items: flex-end; } .with-studio #fuss p { display: none; } #app.with-studio { grid-template-columns: minmax(0, 1fr) 17rem; } }

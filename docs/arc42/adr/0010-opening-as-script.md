@@ -22,5 +22,5 @@ Captions use pixel lettering and gold for tasks, and marks pulse gently. Reason:
 
 - Changing the pace means changing numbers in one file; the studio jumps to every chapter.
 - A changed German line has to be spoken again. A test compares texts and recordings by wording, not by listening.
-- English has no voice yet.
+- Since 2026-12-26 English is spoken too, and lines are chosen for lively melody. Lines can carry a mood, spoken after reference recordings that `stimmungen.py` designed and the author chose by ear. Similarity scores alone were not enough: a reference with a good score still sounded like a man, so pitch is limited too.
 - Checked on 2026-12-25: Qwen3-TTS is under Apache 2.0; the game says under "About the game" that voice and pictures were made with AI.

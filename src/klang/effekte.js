@@ -57,6 +57,23 @@ export function createEffects(ctx, out, noises, rnd = Math.random) {
       if (boden === 'stein') { hiss(between(700, 900), .04, .08 * laut); tone(110, .05, .08 * laut); return; }
       hiss(between(1700, 2400), .07, .035 * laut, { q: .7, attack: .015 }); tone(85, .05, .06 * laut);
     },
+    // Das Licht eines Baums zischt und knistert wie eine nasse Wunderkerze.
+    zischen({ laut = .5 }) { hiss(5200, .4, .62 * laut, { to: 1700, q: .8, attack: .02 }); hiss(8200, .16, .36 * laut, { to: 5000, q: 1.4 }); for (let i = 0; i < 7; i++) hiss(between(2400, 6400), .014, .3 * laut * rnd(), { at: rnd() * .4, q: 2 }); tone(1500, .3, .05 * laut, { to: 420, type: 'triangle' }); },
+    // Ein letztes Aufzischen, der Ton sinkt weg, dann ein dumpfer Schlag und fallende Funken.
+    erloeschen() {
+      hiss(6500, 1.7, .5, { to: 240, q: .7, attack: .05 });
+      for (const [f, loud] of [[880, .1], [1108, .07], [1318, .06]]) tone(f, 1.5, loud, { to: f / 7, type: 'triangle', attack: .03 });
+      tone(76, 1.7, .55, { at: .5, to: 32, attack: .02 }); hiss(170, 1.1, .35, { at: .5, to: 60, dark: true, type: 'lowpass' });
+      for (let i = 0; i < 13; i++) { const f = between(1900, 3900); tone(f, .3, .022 * (1 - i / 15), { at: .8 + i * .17 + rnd() * .1, to: f * .8, target: place(between(-.7, .7)) }); }
+    },
+    // Die Maschine läuft an: tiefes Brummen, das steigt, dazu Rütteln.
+    anlaufen() { for (const ratio of [1, 1.5, 2.01]) tone(42 * ratio, 8, .16, { to: 250 * ratio, attack: 2.4, type: 'triangle' }); hiss(120, 8, .2, { to: 1400, q: 1.2, attack: 3 }); for (let i = 0; i < 26; i++) metal(between(300, 700), .03 + i * .001, .8 + i * .26 + rnd() * .08, .06); },
+    // Der Wirbel im Baum: ein kreisendes Rauschen, das steigt, und eine Tonleiter, die immer schneller wird.
+    wirbel() {
+      hiss(260, 3, .3, { to: 2600, q: 1.6, attack: 1.4 });
+      for (let i = 0, at = 0; i < 20; i++) { hiss(700 + i * 90, .16, .05 + i * .008, { at, q: 3, attack: .05, target: place(i % 2 ? .7 : -.7) }); tone(330 * 2 ** ([0, 2, 4, 7, 9][i % 5] / 12 + (i / 5 | 0) * .5), .3, .05, { at, type: 'triangle' }); at += .26 * (1 - i * .035); }
+      tone(70, 2.6, .2, { to: 210, attack: 1.2 });
+    },
     donner({ nah = .5 }) { const at = .3 + (1 - nah) * 2.4; if (nah > .6) hiss(1600, .25, .4 * nah, { at, to: 300, q: .4 }); hiss(260, 3.4, .9 * (.4 + nah * .6), { at: at + .04, to: 60, type: 'lowpass', dark: true, attack: .08 }); hiss(150, 2.8, .7 * (.3 + nah * .5), { at: at + between(.6, 1.1), to: 50, type: 'lowpass', dark: true, attack: .4 }); },
     vogel({ weit = .5 }) {
       const target = place(between(-.8, .8)), loud = .035 * (1.1 - weit), f = between(2300, 3700), kind = rnd() * 3 | 0;

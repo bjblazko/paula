@@ -96,12 +96,16 @@ The studio shows the picture directly. In the game it becomes a texture on an up
 
 ### The opening
 
-`src/geschichte/script.js` lists every step: place, camera from and to, Paula, spoken line, state of the place. A step is either film (runs for a time) or a task (waits for the player). `story.js` plays the list and then hands over to the bridge game.
+`src/geschichte/script.js` lists every step: place, camera from and to, Paula, spoken lines with pauses, timed sounds, state of the place. A step is either film (runs for a time) or a task (waits for the player). `story.js` plays the list and then hands over to the bridge game.
 
 ```mermaid
 flowchart LR
-  title[Title] --> forest[Forest at dusk<br>film] --> light([Tap the light]) --> fall[Fall into the workshop] --> lamp([Tap the lamp]) --> wheel([Give Pip his wheel]) --> gear([Insert the gear]) --> lever([Pull the lever]) --> valley[Stone Age valley<br>film] --> bridge[Bridge game]
+  title[Title] --> forest[Forest at dusk,<br>Paula's tree goes dark<br>film] --> light([Tap the light]) --> fall[Fall into the workshop] --> lamp([Tap the lamp]) --> wheel([Give Pip his wheel]) --> gear([Insert the gear]) --> lever([Pull the lever]) --> travel[Time stream<br>film] --> valley[Stone Age valley<br>film] --> bridge[Bridge game]
 ```
+
+`zeilen.js` plans when each line is spoken: a step lists lines and pauses in seconds, recordings differ in length per language. `zeitrechnung.js` computes what the clock of the time machine shows on the way from today to 10000 BC. The story leaves questions open on purpose, to be answered later: who built the workshop, where that person is, why the trees glow, and whether anyone travelled before Paula.
+
+With reduced motion the tree dims once instead of flickering, and the picture does not shake. The light never changes more than about twice a second.
 
 If nothing happens for three seconds, a task marks what to touch. Space or Enter performs the step, so a mouse is not required. The film can be skipped up to the next task. `chapterAt` in `script.js` tells which chapter a step belongs to; the valley belongs to the last one.
 
@@ -168,8 +172,8 @@ flowchart LR
 - **Music and sounds.** Computed live, bar by bar, from the situation in the game ([ADR 13](adr/0013-music-from-notes.md)).
 - **Glowing trees.** `src/orte/trees.js` holds six designs. Number 6, the blossom tree, is Paula's tree and stands above the cave; the forest mixes the others (1, 2, 3, 4, 7), so pink appears only there. Numbers 5 and 8 were dropped; the remaining numbers stay as they were. `tree-kit.js` builds a design once, merges parts with the same material and plants it any number of times, each with its own size, turn and shade. Each planting has a life value from 0 to 1: as it falls, the light retreats from the crown into the root and the leaves turn grey. The studio shows all designs under "Versuche" → "Bäume" (`?versuch=baeume`, optional `&baum=6&zeit=tag&licht=aus`).
 - **Experiments.** The marble run is a test bench for free physics. It is opened in the studio and is not part of the game.
-- **Narration.** German lines are spoken by a synthetic voice and stored as MP3 files; English shows text only. The text on screen and the spoken text must be identical, `npm test` checks this. New lines: edit `quellen/stimme/texte.json`, run `sprechen.py` on a machine with a graphics card, then `node werkzeuge/stimme.mjs`.
-- **Saving.** Bridge and marble run are saved after every change. The format has a version number; damaged or foreign files are rejected without changing anything. Saves and settings under the former name `wald-magasti` are still read; `src/umzug.js` moves them to `paula` at start.
+- **Narration.** German and English lines are spoken by a synthetic voice and stored as MP3 files; the game loads only the current language. The text on screen and the spoken text must be identical, `npm test` checks this. Each line is spoken several times; `sprechen.py` keeps the take with the most melody that still matches the narrator's voice, pitch range and pace. A line may name a mood in `texte.json` (`fluestern`, `staunen`, `erschrocken`, `traurig`, `froh`); the mood's reference recording in `quellen/stimme/stimmungen/` gives the tone, the calm narrator's speaker embedding keeps the voice. New lines: edit `quellen/stimme/texte.json` and `texts.js`, run `sprechen.py` on a machine with a graphics card, then `node werkzeuge/stimme.mjs`.
+- **Saving.** Bridge and marble run are saved after every change. Starting the story clears both; "straight to the valley" continues with what is saved. The format has a version number; damaged or foreign files are rejected without changing anything. Saves and settings under the former name `wald-magasti` are still read; `src/umzug.js` moves them to `paula` at start.
 - **Languages.** Player texts are in `src/spiel/texts.js`. A test ensures that both languages are complete.
 - **Accessibility.** Reduced motion switches off lightning, camera moves in the story, the flicker and swinging lamp in the workshop, and passing time. Controls have labels and a visible focus.
 

@@ -36,7 +36,7 @@ export function createDesk(ctx, rnd = Math.random) {
     ctx, bus, band, effect,
     update(now, lage, { musik, geraeusche, speaking = false, paused = false }) {
       const under = speaking ? UNDER_VOICE : 1, set = (name, loud, time) => bus[name].gain.setTargetAtTime(loud, now, time);
-      set('musik', MIX.musik * musik * under, .25);
+      set('musik', lage.stille ? 0 : MIX.musik * musik * under, lage.stille ? .5 : .25);
       set('geraeusche', MIX.geraeusche * geraeusche * (speaking ? .6 : 1) * (paused ? .5 : 1), .25);
       set('effekte', MIX.effekte * geraeusche, .05);
       warmth.frequency.setTargetAtTime(5200 - 2600 * (lage.nacht ?? 0) - 1200 * (lage.regen ?? 0), now, 1.5); // nachts und bei Regen klingt alles weicher
