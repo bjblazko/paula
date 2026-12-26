@@ -2,7 +2,7 @@
 import * as THREE from 'three/webgpu';
 import { EXAMPLE, HEIGHT, START } from '../kern/track.js';
 import { createMarbleSite, SITE } from '../orte/marble-site.js';
-import { chime } from './chime.js';
+import { ton } from '../klang/klang.js';
 import { createTrackPlan } from './track-plan.js';
 
 const VIEW = SITE.clone().add(new THREE.Vector3(-.6, HEIGHT / 2 - .2, .6)), JOY = 3;
@@ -25,7 +25,7 @@ export function createMarbleGame({ stage, layer, camera, isActive, start, onChan
     onChange();
   }
   function ring() {
-    chime();
+    ton('glocke');
     game.joy = JOY;
     if (!game.rang) { game.rang = true; onChange(); }
   }

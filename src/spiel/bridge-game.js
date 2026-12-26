@@ -11,8 +11,10 @@ import { createMarbleGame, leaves, PARKED, PIP_PARKED } from './marble-game.js';
 import { newState, rideTerrain, stopAtWalls, stroll } from '../bewegung/journey.js';
 import { readSavegame, writeSavegame } from '../kern/savegame.js';
 import { EXAMPLE as TRACK_EXAMPLE } from '../kern/track.js';
-import { EXAMPLE, HALF_SPAN, PLAIN_DECK, WEIGHT } from '../kern/truss.js';
+import { EXAMPLE, HALF_SPAN, LIMIT, PLAIN_DECK, WEIGHT } from '../kern/truss.js';
 import { BRIDGE_WIDTH } from '../orte/bridge.js';
+import { phrase, ton } from '../klang/klang.js';
+import { streamX } from '../kern/terrain.js';
 import { createValley } from '../orte/valley.js';
 import { currentLanguage, setLanguage, text, translatePage } from './texts.js';
 
@@ -44,9 +46,10 @@ export async function createBridgeGame({ pipeline, stage, settings, params, work
   const zoomGoal = () => (onTrack() ? TRACK_ZOOM : THREE.MathUtils.clamp(FINGER_GAP * isoRows() / NODE_GAP / (stage.clientHeight || 540), 1, 1.5));
   const onTrack = () => options.ort === 'tal' && options.baustelle === 'kugelbahn';
   const isBuilding = () => active && options.ort === 'tal' && !onTrack() && game.phase === 'bauen';
+  const splash = (x, z) => { valley.bridge.splash(x, z); ton('platsch'); };
   const marble = createMarbleGame({
     stage, layer: $('plan'), camera: isoCamera, isActive: () => active && onTrack(), start: params.has('bau') ? (params.get('bau') === 'beispiel' ? TRACK_EXAMPLE : undefined) : saved?.kugelbahn,
-    onChange: () => { store(); refresh(); }, onSplash: (x, z) => valley.bridge.splash(x, z),
+    onChange: () => { store(); refresh(); }, onSplash: splash,
   });
   const readKeys = () => ({ gas: held.has('gas') - held.has('back') * .6, turn: held.has('left') - held.has('right') });
 
@@ -79,6 +82,7 @@ export async function createBridgeGame({ pipeline, stage, settings, params, work
   }
 
   function setDesign(design) {
+    if (active && design !== game.design) ton(design.length > game.design.length ? 'balken' : 'weg');
     game.history.push(game.design);
     game.design = design;
     valley.bridge.show(design);
@@ -89,12 +93,14 @@ export async function createBridgeGame({ pipeline, stage, settings, params, work
   function undo() {
     if (!game.history.length) return;
     game.design = game.history.pop();
+    ton('weg');
     valley.bridge.show(game.design);
     store();
     refresh();
   }
 
   function setPhase(phase) {
+    if (phase !== game.phase && (phase === 'platsch' || phase === 'geschafft')) phrase(phase === 'platsch' ? 'platsch' : 'angekommen');
     game.phase = phase;
     refresh();
   }
@@ -196,7 +202,7 @@ export async function createBridgeGame({ pipeline, stage, settings, params, work
   function settle(dt, pipMoves) {
     const { state } = game;
     pip.update(state.position, dt, valley.groundAt, pipMoves);
-    for (const [body, object] of [[state, ghost], [pip.state, robot.object]]) if (rideTerrain(body, object, valley.groundAt)) valley.bridge.splash(body.position.x, body.position.z);
+    for (const [body, object] of [[state, ghost], [pip.state, robot.object]]) if (rideTerrain(body, object, valley.groundAt)) splash(body.position.x, body.position.z);
   }
   function moveBoth(dt) {
     const { state } = game, before = state.position.clone();
@@ -214,7 +220,7 @@ export async function createBridgeGame({ pipeline, stage, settings, params, work
   function moodOf(snapped, dt) {
     const { phase } = game;
     if (phase === 'bauen') game.scare = game.calm = 0;
-    if (snapped) game.scare += snapped;
+    if (snapped) { game.scare += snapped; for (let i = 0; i < Math.min(snapped, 3); i++) ton('knacks'); }
     if (phase === 'platsch' || phase === 'geschafft') game.calm += dt;
     if (phase === 'bauen') return mood('stehen');
     if (phase === 'geschafft') return game.calm < 3 ? mood('jubeln') : mood('stehen', 'froehlich');
@@ -232,6 +238,9 @@ export async function createBridgeGame({ pipeline, stage, settings, params, work
     return place(position.x + Math.sin(yaw) * 6, position.y, position.z + Math.cos(yaw) * 6);
   }
 
+  // Wie sehr die Brücke ächzt, solange jemand hinübergeht: 0 ruhig bis 1 kurz vor dem Bruch.
+  const strain = () => (game.phase === 'fahrt' && valley.bridge.truss ? THREE.MathUtils.clamp((Math.max(...valley.bridge.truss.links.map((l) => (l.broken ? 0 : Math.abs(l.force)))) / LIMIT - .3) / .6, 0, 1) : 0);
+  const at = ({ position: { x, z } }) => ({ x, z });
   const loadsOnBridge = () => [[game.state, WEIGHT.paula], [pip.state, WEIGHT.pip]].flatMap(([{ position: { x, y, z } }, weight]) => {
     const deck = valley.bridge.deckAt(x, z);
     return deck !== null && y < deck + .08 ? { x, weight } : [];
@@ -331,6 +340,12 @@ export async function createBridgeGame({ pipeline, stage, settings, params, work
     get phase() { return game.phase; },
     // Für die Geräteprüfung: wo eine Stelle des Tals auf dem Bild liegt, von 0 bis 1.
     onScreen(x, z) { const p = new THREE.Vector3(x, valley.groundAt(x, z), z).project(isoCamera); return [(p.x + 1) / 2, (1 - p.y) / 2]; },
+    // Für Musik und Geräusche, siehe klang/lage.js.
+    get hearing() {
+      if (options.ort === 'werkstatt') return { ort: 'werkstatt', person: { ...at(shopState), boden: 'stein' } };
+      const here = at(game.state), wet = game.phase === 'platsch';
+      return { ort: 'tal', bauen: isBuilding() ? 1 : 0, spannung: strain(), bach: 1 / (1 + (Math.abs(here.x - streamX(here.z)) / 7) ** 2), person: wet ? null : { ...here, boden: onDeck(game.state.position) ? 'holz' : 'gras' } };
+    },
     get design() { return game.design; },
     get building() { return options.ort === 'tal' && !onTrack(); },
     // Zurück vor die Brücke, der Bau bleibt.

@@ -16,5 +16,6 @@
 | 10 | [Opening as a script with synthetic narration](0010-opening-as-script.md) | Accepted, provisional |
 | 11 | [Colourful pixel interface, one menu, point and click](0011-touch-first-interface.md) | Accepted |
 | 12 | [Published on GitHub Pages, code under Apache 2.0](0012-github-pages.md) | Accepted |
+| 13 | [Music and sounds computed while playing](0013-music-from-notes.md) | Accepted |
 
 New records get the next number and the same sections. A replaced record stays and links to its successor.

@@ -184,10 +184,13 @@ export function createWorkshop(settings) {
     lamp: LAMP, slot: SLOT, lever: LEVER.clone().add(new THREE.Vector3(0, 1.4, .1)), portal: PORTAL, wheel: looseWheel, gear: looseGear, home: { wheel: WHEEL_PLACE, gear: GEAR_PLACE },
     get hub() { return robot.wheels[1].getWorldPosition(new THREE.Vector3()).setY(.5); },
     // Welche Teile schon an ihrem Platz sind. Ohne Rad liegt Pip an seinem Schlafplatz.
+    // Für Musik und Geräusche, siehe klang/lage.js.
+    get hearing() { return { lampe: lit, kraft: portal, drehen: state.zahnrad ? .15 + portal : 0, feuer: .8 }; },
     lightHand(position) { hand.intensity = position ? 10 : 0; if (position) hand.position.copy(position); },
     set(values) {
       Object.assign(state, values);
       if ('lampe' in values) { if (values.lampe > lit || values.sofort) swinging = 1; lit = values.sofort ? values.lampe : lit; }
+      if (values.sofort) portal = machine.power.value = state.kraft; // sonst liefe die Maschine nach einem Kapitelsprung nach
       placeLoose();
       if (!state.rad || values.sofort) follower.place(PIP);
       showPip();

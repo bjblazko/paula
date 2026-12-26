@@ -1,7 +1,7 @@
 // Erzählt den Anfang des Spiels nach dem Drehbuch in script.js: führt Kamera, Paula, Stimme und die kleinen Aufgaben.
 import * as THREE from 'three/webgpu';
 import { filmCamera } from '../technik/cameras.js';
-import { play } from '../technik/sound.js';
+import { phrase, ton } from '../klang/klang.js';
 import { turnTowards } from '../bewegung/journey.js';
 import { gait } from '../spiel/cast.js';
 import { currentLanguage, text } from '../spiel/texts.js';
@@ -12,11 +12,6 @@ import { createVoice } from './voice.js';
 
 export const SMALL = 800; // schmalere Bilder: Texte stehen darunter statt darin
 const FADE = .7, AFTER_LINE = 1.3, READING = 17, NEAR = .13, MARK_AFTER = 3, SPEED = 3.4, DAWN = 6.7, CALM = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const SOUNDS = {
-  klick: () => play([[1, .5, .07], [2.7, .3, .05]], 900, .25), klack: () => play([[1, .6, .16], [1.5, .4, .3], [2.2, .2, .12]], 420, .3),
-  plumps: () => setTimeout(() => play([[1, .8, .3], [1.6, .3, .15]], 130, .5, .45), 380), piep: () => [0, .16, .32].forEach((wait, i) => setTimeout(() => play([[1, .5, .16], [2, .2, .1]], [620, 780, 1040][i], .2, 1.12), wait * 1000)),
-  sprung: () => play([[1, .4, 4.2], [1.51, .3, 4.2], [2.02, .2, 4]], 90, .3, 9),
-};
 // Was man in der Hand hält, liegt vor allem anderen: näher an der Kamera und im selben Maß kleiner, im Bild also gleich groß.
 const IN_HAND = .5;
 const vector = (p) => new THREE.Vector3(...p), ease = (t) => t * t * (3 - 2 * t), at = (value, t) => (Array.isArray(value) ? value[0] + (value[1] - value[0]) * t : value);
@@ -26,7 +21,7 @@ export function createStory({ stage, canvas, status, pipeline, game, places, set
   const captions = createCaptions(canvas), voice = createVoice(LINES), { wald, werkstatt } = places, { paula } = game;
   const pointer = new THREE.Vector2(), ray = new THREE.Raycaster(), plane = new THREE.Plane(), hit = new THREE.Vector3(), look = new THREE.Vector3();
   const walk = { position: new THREE.Vector3(), yaw: 0, goal: null };
-  let index = -1, time = 0, length = 0, drag = null, idle = 0, spoken = '';
+  let index = -1, time = 0, length = 0, drag = null, idle = 0, spoken = '', brook = 1;
   const step = () => STEPS[index], active = () => index >= 0;
   const targets = { hoehle: () => CAVE.clone().setY(1.6), lampe: () => werkstatt.lamp, pip: () => werkstatt.hub, zapfen: () => werkstatt.slot, hebel: () => werkstatt.lever };
 
@@ -39,7 +34,7 @@ export function createStory({ stage, canvas, status, pipeline, game, places, set
     walk.goal = null;
     const now = step();
     if (!now) return leave();
-    const { ort, lage, paula: actor, satz, dauer, ton } = now;
+    const { ort, lage, paula: actor, satz, dauer, ton: sound } = now;
     if (ort !== 'tal' && before !== ort) places[ort].scene.add(paula.sprite);
     if (ort === 'tal') { game.takePaula(); if (settings.zeitlauf) settings.stunde = DAWN; }
     if (ort === 'werkstatt') werkstatt.set({ ...lage, sofort: before !== ort });
@@ -48,7 +43,7 @@ export function createStory({ stage, canvas, status, pipeline, game, places, set
     else if (actor) { walk.position.set(actor.x, 0, actor.z); walk.yaw = actor.yaw; }
     paula.sprite.visible = ort === 'tal' || Boolean(actor);
     voice.stop();
-    if (ton) SOUNDS[ton]();
+    if (sound) ton(sound);
     const said = satz ? voice.speak(satz, currentLanguage()) : 0;
     length = Math.max(dauer ?? 0, satz ? said + AFTER_LINE : 0, satz && !said ? text(`satz_${satz}`).length / READING + AFTER_LINE + 1 : 0);
     onChange();
@@ -83,7 +78,8 @@ export function createStory({ stage, canvas, status, pipeline, game, places, set
   function solve() {
     const { aufgabe } = step();
     if (aufgabe.art === 'gehen') { walk.goal = CAVE.clone().setZ(5.6); return; }
-    SOUNDS[aufgabe.ton]?.();
+    if (aufgabe.ton) ton(aufgabe.ton);
+    phrase('geloest');
     next();
   }
 
@@ -160,7 +156,7 @@ export function createStory({ stage, canvas, status, pipeline, game, places, set
     if (ort === 'tal') { game.draw(dt, seconds, filmCamera); return; }
     const mood = movePaula(dt, t), place = places[ort];
     if (ort === 'werkstatt' && lage.wach && !huepfen) place.follow(walk.position, dt);
-    if (ort === 'wald') place.show(Object.fromEntries(Object.entries(lage).map(([key, value]) => [key, at(value, ease(t))])));
+    if (ort === 'wald') { const shown = Object.fromEntries(Object.entries(lage).map(([key, value]) => [key, at(value, ease(t))])); brook = shown.wasser; place.show(shown); }
     place.update(dt, ort === 'wald' ? walk.position : seconds, ort === 'wald' ? filmCamera : CALM);
     if (ort === 'werkstatt') { place.robot.body.position.y = .92 + (huepfen ? Math.abs(Math.sin(time * 7)) * .35 * Math.max(0, 1 - time / 3) : 0); place.robot.antenna.rotation.z = huepfen ? Math.sin(time * 16) * .25 * Math.max(0, 1 - time / 3.5) : 0; }
     if (mood) paula.update(dt, filmCamera, walk.yaw, mood, { x: 0, y: 0 }, place.lightFor(walk.position, filmCamera), settings.sparsam);
@@ -183,6 +179,11 @@ export function createStory({ stage, canvas, status, pipeline, game, places, set
     get step() { return step()?.id ?? null; },
     get isFilm() { return active() && !step().aufgabe && !step().warten; },
     get scene() { return step().ort === 'tal' ? game.scene : places[step().ort].scene; },
+    // Für Musik und Geräusche, siehe klang/lage.js.
+    get hearing() {
+      const { ort, paula: actor, id } = step(), forest = ort === 'wald';
+      return { ort, film: true, bach: forest ? .45 * brook : ort === 'tal' ? .5 : 0, person: actor && !actor.fall && id !== 'rutsch' ? { x: walk.position.x, z: walk.position.z, boden: forest ? 'gras' : 'stein' } : null };
+    },
     get voiceOn() { return voice.on; },
     set voiceOn(on) { voice.on = on; onChange(); },
     skip, leave, setAspect: captions.setAspect,

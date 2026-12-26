@@ -1,12 +1,12 @@
 // Spielt das Spiel auf nachgestellten Handys und Tablets durch: nur mit dem Finger, in einem unsichtbaren Chrome.
 // Aufruf: node werkzeuge/geraete.mjs [Bilderordner] [Gerät ...]. Braucht Google Chrome und den laufenden Server (npm start).
 // Es ersetzt keinen Test auf dem echten Gerät: Safari und langsame Grafikkarten lassen sich so nicht nachstellen.
-import { spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { connect, openBrowser } from './chrome.mjs';
 
-const CHROME = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', PAGE = process.env.SEITE ?? 'http://127.0.0.1:8123/', LANGUAGE = process.env.SPRACHE ?? 'de';
+const PAGE = process.env.SEITE ?? 'http://127.0.0.1:8123/', LANGUAGE = process.env.SPRACHE ?? 'de';
 // Sichtbare Fläche im Browser in CSS-Pixeln, ohne Adressleiste. slow: Bremse für den Prozessor.
 const DEVICES = {
   'iphone-hoch': { width: 390, height: 664, scale: 3, slow: 2, gl: true }, 'iphone-quer': { width: 750, height: 340, scale: 3, slow: 2, gl: true },
@@ -15,28 +15,6 @@ const DEVICES = {
 };
 const [folder = join(tmpdir(), 'paula-geraete'), ...wanted] = process.argv.slice(2), pause = (ms) => new Promise((done) => setTimeout(done, ms));
 mkdirSync(folder, { recursive: true });
-
-async function openBrowser(profile) {
-  const port = 9300 + Math.floor(Math.random() * 600), chrome = spawn(CHROME, ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, '--no-first-run', '--mute-audio', 'about:blank'], { stdio: 'ignore' });
-  for (let i = 0; i < 60; i++) {
-    await pause(250);
-    try { return { chrome, page: (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find(({ type }) => type === 'page') }; } catch { /* startet noch */ }
-  }
-  throw new Error('Chrome antwortet nicht');
-}
-
-async function connect(url, errors) {
-  const socket = new WebSocket(url), waiting = new Map();
-  let number = 0;
-  await new Promise((done) => { socket.onopen = done; });
-  socket.onmessage = ({ data }) => {
-    const { id, result, method, params } = JSON.parse(data);
-    if (id) waiting.get(id)(result);
-    else if (method === 'Runtime.exceptionThrown') errors.push(params.exceptionDetails.exception?.description ?? params.exceptionDetails.text);
-    else if (method === 'Runtime.consoleAPICalled' && params.type === 'error') errors.push(params.args.map((a) => a.description ?? a.value).join(' '));
-  };
-  return (method, params = {}) => new Promise((done) => { waiting.set(++number, done); socket.send(JSON.stringify({ id: number, method, params })); });
-}
 
 async function check(name) {
   const { width, height, scale, slow, gl } = DEVICES[name], errors = [], problems = [], profile = mkdtempSync(join(tmpdir(), 'paula-')), { chrome, page } = await openBrowser(profile), began = Date.now();
@@ -98,6 +76,8 @@ async function check(name) {
     if (await read('paula.game.design.length') < 10) problems.push('Brücke ging beim Springen verloren');
     await tap('#menue-auf'); await tap('#zurueck'); await tap('#sprung-neu'); await until('noch ein Kapitel zurück', 'paula.story.step==="schlaeft"', 5);
     if (await read('paula.game.design.length') !== 6) problems.push('Zurücksetzen wirkte nicht');
+    // Nach all dem Tippen läuft der Ton, und die Musik wechselt nach spätestens zwei Takten in die Werkstatt.
+    await until('Musik der Werkstatt', `paula.sound.desk?.ctx.state==='running'&&paula.sound.desk.band.theme==='werkstatt'`, 8);
     const speed = await read(`new Promise(d=>{let n=0;const a=performance.now(),f=()=>{n++;performance.now()-a<3000?requestAnimationFrame(f):d(Math.round(n/3))};requestAnimationFrame(f)})`);
 
     // Entwicklermodus vom Menü aus.

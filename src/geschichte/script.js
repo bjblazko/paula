@@ -27,8 +27,8 @@ export const STEPS = [
   { id: 'rad', ort: 'werkstatt', aufgabe: { art: 'ziehen', ding: 'wheel', ziel: 'pip', ton: 'klack' }, kamera: [[[-.6, 5, 13.6], [-1, 1.6, 0]]], paula: { geht: true, x: -1.9, z: -.6, yaw: .4 }, lage: LIT },
   { id: 'pip', ort: 'werkstatt', satz: 'pip', dauer: 4.2, ton: 'piep', huepfen: true, kamera: [[[-.6, 5, 13.6], [-1, 1.6, 0]], [[-2.6, 2.8, 7], [-3.9, 1.7, -1.2]]], paula: { geht: true, x: -2.3, z: -1, yaw: .2, pose: 'jubeln' }, lage: WITH_PIP },
   { id: 'maschine', kapitel: true, ort: 'werkstatt', satz: 'maschine', dauer: 5, kamera: [[[-1, 4, 11], [0, 2.4, -2]], [[3.4, 4, 9], [4.6, 2.7, -3]]], paula: { geht: true, x: 1.1, z: .4, yaw: 2.6, gesicht: 'gruebeln' }, lage: WITH_PIP },
-  { id: 'zahnrad', ort: 'werkstatt', aufgabe: { art: 'ziehen', ding: 'gear', ziel: 'zapfen', ton: 'klack' }, kamera: [[[2.6, 5, 11], [2.7, 2.4, -3]]], paula: { geht: true, x: .7, z: -1.6, yaw: .6 }, lage: WITH_PIP },
-  { id: 'hebel', ort: 'werkstatt', aufgabe: { art: 'tippen', ziel: 'hebel', ton: 'klick' }, kamera: [[[3.6, 4.6, 10], [4.8, 2.7, -3]]], paula: { geht: true, x: .7, z: -1.6, yaw: 1, gesicht: 'froehlich' }, lage: RUNNING },
+  { id: 'zahnrad', ort: 'werkstatt', aufgabe: { art: 'ziehen', ding: 'gear', ziel: 'zapfen', ton: 'zahnrad' }, kamera: [[[2.6, 5, 11], [2.7, 2.4, -3]]], paula: { geht: true, x: .7, z: -1.6, yaw: .6 }, lage: WITH_PIP },
+  { id: 'hebel', ort: 'werkstatt', aufgabe: { art: 'tippen', ziel: 'hebel', ton: 'hebel' }, kamera: [[[3.6, 4.6, 10], [4.8, 2.7, -3]]], paula: { geht: true, x: .7, z: -1.6, yaw: 1, gesicht: 'froehlich' }, lage: RUNNING },
   { id: 'zeit', ort: 'werkstatt', satz: 'zeit', dauer: 5, ton: 'sprung', ab: 'white', kamera: [[[3.6, 4.6, 10], [4.2, 2.9, -3]], [[3.6, 3.2, 2], [3.6, 3.1, -4.6]]], paula: { geht: true, x: 1.4, z: -1.6, yaw: 2.4, pose: 'jubeln' }, lage: { ...RUNNING, hebel: 1, kraft: 1 } },
   { id: 'steinzeit', kapitel: true, ort: 'tal', satz: 'steinzeit', dauer: 7, auf: 'white', ab: 'black', kamera: [[[-30, 14, 26], [0, 3, -8]], [[4, 9, 24], [-1, 0, 0]]] },
 ];

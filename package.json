@@ -8,7 +8,8 @@
     "start": "python3 werkzeuge/serve.py",
     "test": "node --test werkzeuge/*.test.mjs",
     "bauen": "node werkzeuge/bauen.mjs",
-    "geraete": "node werkzeuge/geraete.mjs"
+    "geraete": "node werkzeuge/geraete.mjs",
+    "klangprobe": "node werkzeuge/klangprobe.mjs"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "0.21.0",

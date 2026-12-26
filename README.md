@@ -4,7 +4,7 @@
 
 ![Title picture: a glowing forest at night with a large pink blossom tree and the title Wald Magasti in rainbow colours](docs/bilder/titel.png)
 
-*Wald Magasti* (Magasti Forest) is a browser game about building, tinkering and trying again. Princess Paula would rather build things than sit in the castle. When the glowing trees go dark, she finds a workshop under a root, a round robot called Pip, and a machine that travels through time. There are no monsters, no countdowns and no way to lose.
+*Wald Magasti* (Magasti Forest) is a browser game about building, tinkering and trying again. Princess Paula would rather build things than sit in the castle. When the glowing trees go dark, she finds a workshop under a root, a round robot called Pip, and a machine that travels through time. There are no monsters, no countdowns and no way to lose. The music and all sounds are computed while you play and follow place, weather and events.
 
 The game is in an early state: a playable opening with German narration, one valley with a bridge to build, in German and English. **Wald Magasti** is the title shown in the game; `paula` is the name of the project.
 
@@ -24,7 +24,7 @@ The game is in an early state: a playable opening with German narration, one val
 | Build | Drag from dot to dot for a beam, tap a beam to remove it. Then tap the other bank. |
 | Walk | Tap the ground. Tap twice to run, hold to keep leading Paula. Arrow keys or WASD work too, with Shift to run. |
 | Go back a chapter | ☰ in the corner, then ◀ and ▶. You can keep your bridge or reset everything. |
-| Change language, voice, picture, weather | ☰ Menu, Settings |
+| Change language, voice, music, sounds, picture, weather | ☰ Menu, Settings |
 
 It is made for current browsers on computers, tablets and phones. So far it has been tested in Chrome, including simulated phones and tablets, but not yet in Safari or on real devices. Once opened, it also works offline; "Add to Home Screen" installs it. [One single file](https://bjblazko.github.io/paula/paula.html) (14 MB) can be saved and started by double-click.
 
@@ -38,6 +38,7 @@ npm start       # http://127.0.0.1:8123
 npm test
 npm run bauen   # writes the distributable versions to dist/
 npm run geraete # plays the game by touch on simulated phones and tablets (needs Google Chrome and npm start)
+npm run klangprobe # renders music and sounds to files and measures loudness (same needs)
 ```
 
 | Result of `npm run bauen` | Use |
@@ -69,6 +70,7 @@ flowchart TD
   spiel --> figur["figur<br>characters and robot"]
   studio --> figur
   orte --> landschaft["landschaft<br>light, sky, weather"]
+  spiel --> klang["klang<br>live music and sounds"]
   orte --> technik["technik<br>renderer, look, cameras"]
   spiel --> kern["kern<br>physics, terrain, save games"]
   orte --> kern

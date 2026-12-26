@@ -5,6 +5,8 @@ import { easeQuality, loadSettings, saveSettings, setQuality } from './landschaf
 import { REGLER, WETTER } from './landschaft/stimmung.js';
 import { chapterAt, CHAPTERS, STEPS } from './geschichte/script.js';
 import { createStory, SMALL } from './geschichte/story.js';
+import { sound, unlockSound } from './klang/klang.js';
+import { createEar } from './klang/lage.js';
 import { createForest } from './orte/forest.js';
 import { createWorkshop } from './orte/workshop.js';
 import { createBridgeGame } from './spiel/bridge-game.js';
@@ -24,7 +26,7 @@ import { GRID, setLightSteps } from './technik/look.js';
 import { createPipeline } from './technik/pipeline.js';
 import { createTempoWatch } from './technik/tempo.js';
 
-const ORTE = { tal: 'Tal', werkstatt: 'Werkstatt' }, HOURS_PER_SECOND = .03, FILM = GRID.w / GRID.h, TALL = .8, SHAPES = { film: [.72, 2.4], spiel: [.45, 2.4] };
+const SOUND = ['musik', 'geraeusche'], ORTE = { tal: 'Tal', werkstatt: 'Werkstatt' }, HOURS_PER_SECOND = .03, FILM = GRID.w / GRID.h, TALL = .8, SHAPES = { film: [.72, 2.4], spiel: [.45, 2.4] };
 const $ = (id) => document.getElementById(id), params = new URLSearchParams(location.search), stage = document.querySelector('.stage'), cell = document.querySelector('.platz');
 // Nachts und mittags vergeht die Zeit schneller als in den schönen Stunden mit tiefer Sonne.
 const hoursIn = (dt, stunde) => dt * HOURS_PER_SECOND * (stunde > 19.5 || stunde < 5 || (stunde > 9 && stunde < 15) ? 2 : 1);
@@ -53,6 +55,8 @@ async function start() {
   if (params.has('qualitaet')) setQuality(settings, settings.qualitaet, pipeline.isWebGPU);
   const workshop = createWorkshop(settings), game = await createBridgeGame({ pipeline, stage, settings, params, workshop });
   const story = createStory({ stage, canvas: $('film'), status: $('erzaehlt'), pipeline, game, settings, places: { wald: createForest(settings), werkstatt: workshop }, onChange: () => showBars() });
+  const listen = createEar({ story, game, workshop });
+  unlockSound();
   let route = readRoute(), figures = null, figureEnd = null, grid = { w: GRID.w, h: GRID.h };
   const number = (key) => (params.has(key) ? { [key]: +params.get(key) } : {});
   const lookAround = createLookAround($('world'), () => route.area === 'landschaft' && game.ort === 'tal', { ...number('turn'), ...number('tilt'), ...number('distance') });
@@ -110,8 +114,9 @@ async function start() {
       if (reset) game.reset(); else game.home();
       if (next) { show.open = false; lab.refresh(); story.play(next); }
     },
-    getValue: (key) => (key === 'stunde' && settings.zeitlauf ? 'lauf' : settings[key]),
+    getValue: (key) => (SOUND.includes(key) ? sound.get(key) : key === 'stunde' && settings.zeitlauf ? 'lauf' : settings[key]),
     setValue(key, value) {
+      if (SOUND.includes(key)) { sound.set(key, value); return; }
       if (key === 'qualitaet') { setQuality(settings, value, pipeline.isWebGPU); tempo.restart(); }
       else if (key === 'stunde') Object.assign(settings, value === 'lauf' ? { zeitlauf: true } : { zeitlauf: false, stunde: +value });
       else Object.assign(settings, { wetter: value }, Object.fromEntries(REGLER.map((name) => [name, WETTER[value][name]])));
@@ -177,7 +182,7 @@ async function start() {
   // Wer gezielt einen Ort, einen Bau oder das Studio aufruft, landet gleich dort.
   if (params.get('versuch') === 'baeume') { show.open = true; lab.refresh(); showBars(); } else if (params.has('szene')) story.play(params.get('szene')); else if (!route.studio && !['ort', 'bau', 'baustelle', 'kamera', 'start'].some((key) => params.has(key))) story.open();
 
-  if (params.has('pruefung')) globalThis.paula = { story, game, settings, tempo }; // für werkzeuge/geraete.mjs
+  if (params.has('pruefung')) globalThis.paula = { sound, story, game, settings, tempo }; // für werkzeuge/geraete.mjs
   let last = performance.now();
   pipeline.renderer.setAnimationLoop((now) => {
     const began = performance.now(), passed = (now - last) / 1000, dt = menu.open ? 0 : THREE.MathUtils.clamp(passed, 0, .05), onFigure = route.area === 'figur';
@@ -191,6 +196,7 @@ async function start() {
       else if (route.area === 'spiel' && story.active) story.draw(dt, now / 1000);
       else game.draw(dt, now / 1000, route.area === 'landschaft' && game.ort === 'tal' ? lookAround.place(game.position) : null);
     }
+    if (route.area === 'spiel' && !show.open) sound.update(listen(dt), menu.open); else sound.update({ draussen: 0 }, true);
     if (route.studio) stats.count(began, onFigure ? null : route.area === 'spiel' && story.active ? story.scene : game.scene, onFigure ? $('figure') : $('world'));
     if (!onFigure || figures) document.body.dataset.ready = 'true';
   });

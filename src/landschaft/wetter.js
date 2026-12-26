@@ -1,6 +1,7 @@
 // Führt Uhrzeit und Wetter: lässt alles weich übergehen, stellt Sonne, Himmel und Umgebungslicht ein.
 import * as THREE from 'three/webgpu';
 import { paintedLight } from '../figur/lichtkanten.js';
+import { ton } from '../klang/klang.js';
 import { hazeNode, klima, skyNode, sunThrough, sunThroughAt } from './klima.js';
 import { createPrecipitation } from './niederschlag.js';
 import { clamp, moodAt, REGLER, WETTER } from './stimmung.js';
@@ -69,8 +70,9 @@ export function createWeather(scene, settings) {
 
   function lightning(dt, storm) {
     flash = Math.max(flash - dt * 2.2, 0);
-    if (calm || !storm || (nextFlash -= dt) > 0) return;
-    flash = 1;
+    if (!storm || (nextFlash -= dt) > 0) return;
+    if (!calm) flash = 1;
+    ton('donner', { nah: Math.random() });
     nextFlash = 6 + Math.random() * 7;
   }
 
