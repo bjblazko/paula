@@ -158,16 +158,12 @@ export function createValley(settings) {
   scene.add(...floor, bridge.object, createSpareParts(), ...lanterns,
     ...scatter(75, 100, 31, createTree).filter(clearOfTrack),
     ...scatter(30, 70, 32, (x, z, rnd) => mesh(new THREE.DodecahedronGeometry(.3 + rnd() * .5), toon(stone), x, terrainHeight(x, z) + .1, z)).filter(clearOfTrack));
-  // Laternenlicht an einer Stelle, damit auch die gemalte Paula davon etwas abbekommt.
-  const glowAt = (position) => lanterns.reduce((sum, { position: p, userData }) => {
-    const near = userData.light.intensity * .03 / (1 + position.distanceToSquared(p) / 14);
-    return sum.map((c, i) => c + near * [1, .62, .3][i]);
-  }, [0, 0, 0]);
+  const glows = lanterns.map(({ position, userData }) => ({ light: userData.light, position: position.clone().add(new THREE.Vector3(.55, 1.8, 0)), color: [1, .66, .32], reach: 3.6 }));
   return {
     scene, bridge, weather,
     setHaze(on, plan) { klima.ferne.value.set(on ? 38 : 900, on ? 95 : 1000); klima.bauansicht.value = plan ? 1 : 0; },
     groundAt: (x, z) => Math.max(terrainHeight(x, z), bridge.deckAt(x, z) ?? -Infinity),
-    lightFor: (position, camera) => weather.lightFor(position, camera, glowAt(position)),
+    lightFor: (position, camera) => weather.lightFor(position, camera, glows.map((glow) => ({ ...glow, strength: glow.light.intensity * .06 }))),
     update(dt, position, camera) {
       klima.draussen.value = 1;
       weather.update(dt, position, camera);

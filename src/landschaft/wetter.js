@@ -1,10 +1,11 @@
 // Führt Uhrzeit und Wetter: lässt alles weich übergehen, stellt Sonne, Himmel und Umgebungslicht ein.
 import * as THREE from 'three/webgpu';
+import { paintedLight } from '../figur/lichtkanten.js';
 import { hazeNode, klima, skyNode, sunThrough, sunThroughAt } from './klima.js';
 import { createPrecipitation } from './niederschlag.js';
 import { clamp, moodAt, REGLER, WETTER } from './stimmung.js';
 
-const STORE = 'paula-landschaft', SHADOW = { half: 27, size: 2048, distance: 45 }, NOON = 1.62;
+const STORE = 'paula-landschaft', SHADOW = { half: 27, size: 2048, distance: 45 }, NOON = 1.62, CHEST = 1.8;
 export const LICHT = { schatten: true, weich: true, wolkenschatten: true, ecken: true, leuchten: true, stufen: true, kontur: true, glatt: true, dunst: true, stimmung: true };
 // dichte: wie viele Bäume im Wald stehen.
 export const QUALITAET = {
@@ -104,17 +105,18 @@ export function createWeather(scene, settings) {
       placeSun(position);
       fall.update(position, camera, now.schnee);
     },
-    // Dasselbe Licht für die gemalte Paula: Richtung im Bildraum, Farben im Farbraum des Bildes.
-    lightFor(position, camera, lamps = [0, 0, 0]) {
-      const [x, y, z] = [0, 1, 2].map((i) => new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, i)), dir = [key.dot(x), -key.dot(y), key.dot(z)];
+    // Dasselbe Licht für die gemalte Paula, dazu Lampen in ihrer Nähe: [{ position, color, strength, reach }].
+    lightFor(position, camera, lamps = []) {
       const through = sunThroughAt(position.x, position.z), tone = (v) => Math.min((v / NOON) ** .45, 1.25);
-      const around = mood.skyLight.map((c, i) => c / Math.PI + flash * .5 + lamps[i]), full = around.map((c, i) => c + (mood.keyLight[i] * through + flash * flash * 2) / Math.PI);
-      const ambient = around.map((c) => tone(c * 1.15)), color = full.map((c, i) => tone(c * 1.15) - ambient[i]);
-      return {
-        ambient, color, direction: key,
-        onSurface: (px, py, pz, nx, ny) => clamp((dir[0] * nx + dir[1] * ny + dir[2] * Math.sqrt(Math.max(0, 1 - nx * nx - ny * ny)) + .45) / 1.2),
-        onPlane: () => .7, tint: (light) => ambient.map((c, i) => c + color[i] * light),
-      };
+      const around = mood.skyLight.map((c) => c * 1.15 / Math.PI + flash * .5), full = around.map((c, i) => c + (mood.keyLight[i] * through + flash * flash * 2) / Math.PI);
+      const ambient = around.map((c) => tone(c * 1.15)), lights = [{ direction: key, color: full.map((c, i) => tone(c * 1.15) - ambient[i]) }];
+      for (const { position: at, color, strength, reach } of lamps) {
+        const direction = at.clone().sub(position).setY(at.y - position.y - CHEST), power = strength / (1 + direction.lengthSq() / reach ** 2);
+        if (power > .02) lights.push({ direction, color: color.map((c) => c * power) });
+      }
+      // Der Himmel zeichnet oben eine zarte Kante, damit sie sich immer vom Hintergrund löst.
+      lights.push({ direction: UP, color: mood.skyLight.map((c) => .1 + c * .22), rim: 1.2 });
+      return paintedLight(camera, ambient, lights);
     },
   };
 }

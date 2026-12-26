@@ -1,8 +1,10 @@
 // Die Besetzung: Paula als Bildtafel und Pip als 3D-Körper. Beide bewegen sich unabhängig.
 import * as THREE from 'three/webgpu';
+import { texture, uv } from 'three/tsl';
 import { klima } from '../landschaft/klima.js';
 import { createFigure } from '../figur/figur.js';
 import { createRobot, WHEEL } from '../figur/robot.js';
+import { createRims } from '../figur/lichtkanten.js';
 import { createCamera } from '../figur/skelett.js';
 import { idOutput, mesh, pixelTexture, PPU, SPRITE_ID } from '../technik/look.js';
 
@@ -16,6 +18,9 @@ async function createPaulaSprite() {
   const width = PICTURE.w / 2, height = PICTURE.h / 2, out = new ImageData(width, height), view = { angle: 0, blick: { dreh: 0, vor: 0 } };
   const canvas = Object.assign(document.createElement('canvas'), { width, height }), ctx = canvas.getContext('2d'), map = pixelTexture(new THREE.CanvasTexture(canvas));
   const material = new THREE.MeshBasicNodeMaterial({ map, alphaTest: .5, side: THREE.DoubleSide });
+  const rims = createRims(map, width, height);
+  material.colorNode = rims.colorNode;
+  material.opacityNode = texture(map, uv()).a;
   material.mrtNode = idOutput(SPRITE_ID);
   const below = (PICTURE.h - PICTURE.y) / 2;
   const board = new THREE.PlaneGeometry(width / PPU, height / PPU).translate(0, (height / 2 - below) / PPU, 0), sprite = mesh(board, material);
@@ -53,6 +58,7 @@ async function createPaulaSprite() {
       figure.play(pose);
       frame.data.fill(0);
       figure.draw(frame, [PICTURE.x, PICTURE.y], heading, createCamera(Math.atan2(toCamera.y, flat)), dt * takt, { gesicht, blick: view.blick, requisiten: false, smooth: true, lamp: light });
+      rims.set(light?.rims);
       shrink();
       sprite.rotation.y = angle;
       if (light) caster.rotation.y = Math.atan2(light.direction.x, light.direction.z) - angle;

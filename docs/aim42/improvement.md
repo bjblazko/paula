@@ -60,3 +60,4 @@ flowchart LR
 | 2026-12-25 | Legal check, license, notices, publishing on GitHub Pages (I14 mostly, I16) |
 | 2026-12-25 | Forest uses the chosen tree designs, Paula's tree visibly goes dark |
 | 2026-12-25 | Full-screen picture with a small menu button, no "Go" button, marks and held things always in the right layer, moving light and passing time |
+| 2026-12-26 | Paula brighter, with coloured edges from the lights around her |

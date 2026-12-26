@@ -2,6 +2,7 @@
 import * as THREE from 'three/webgpu';
 import { atan, color, float, floor, hash, instanceIndex, mrt, normalView, positionLocal, sin, step, uniform, uv, vec3, vec4 } from 'three/tsl';
 import { createRobot, createWheel, WHEEL } from '../figur/robot.js';
+import { paintedLight } from '../figur/lichtkanten.js';
 import { klima } from '../landschaft/klima.js';
 import { createFollower } from '../bewegung/follower.js';
 import { block, idOutput, mesh, newId, ON_GROUND, seeded, toon, wood } from '../technik/look.js';
@@ -157,7 +158,7 @@ export function createWorkshop(settings) {
 
   // Die Lampe wirft Schatten, die mit ihr schwingen. Vorher flackert nur das Ofenfeuer durch den Raum.
   const around = new THREE.HemisphereLight('#7f9ad8', '#2a2026', .5), key = new THREE.SpotLight('#ffcf8c', 0, 40, 1.22, .55, .9), warm = new THREE.PointLight('#ffa64a', 0, 17, 1.2), stove = new THREE.SpotLight('#ff6a24', 0, 26, 1.2, .7, 1.1), embers = new THREE.PointLight('#ff7a2e', 0, 7, 1.4), mossLight = new THREE.PointLight(MOSS, 16, 14, 1.3);
-  const KEY = new THREE.Vector3(LAMP.x + .8, 9.4, LAMP.z + 4), STOVE = new THREE.Vector3(-7.2, 1.3, 1.6);
+  const KEY = new THREE.Vector3(LAMP.x + .8, 9.4, LAMP.z + 4), STOVE = new THREE.Vector3(-7.2, 1.3, 1.6), MOSSY = new THREE.Vector3(6, 3, -4);
   key.target.position.set(0, 0, -2);
   stove.target.position.set(0, 1.5, -.6);
   key.castShadow = true;
@@ -199,12 +200,11 @@ export function createWorkshop(settings) {
       for (const wheel of robot.wheels) wheel.rotation.x += follower.state.speed * dt / WHEEL;
       showPip();
     },
-    // Licht für die gemalte Paula: Lampe, Ofen und Portal je nach Entfernung. Beleuchtet wird sie aus der Richtung, aus der am meisten kommt.
-    lightFor(position) {
-      const reach = (x, z, far) => 1 / (1 + ((position.x - x) ** 2 + (position.z - z) ** 2) / far ** 2), lamp = lit * (.55 + .45 * reach(LAMP.x, LAMP.z, 6)), fire = glow * reach(STOVE.x, STOVE.z, 5) * (1 - lit * .6), magic = portal * reach(PORTAL.x, PORTAL.z, 4);
-      const ambient = mix([.2, .24, .36], [.5, .42, .4], lit), color = [0, 1, 2].map((i) => lamp * [.86, .66, .4][i] + fire * [1.25, .5, .18][i] + magic * [.35, 1.1, .95][i]);
-      const [x, y, z] = [0, 1, 2].map((i) => lamp * [key.position.x - position.x, 5, 5][i] / 7 + fire * [STOVE.x - position.x, .4, 2.4][i] / 5 + magic * [PORTAL.x - position.x, 1, 1][i] / 3), far = Math.hypot(x, y, z) || 1, direction = new THREE.Vector3(x, y, z);
-      return { ambient, color, direction, onSurface: (px, py, pz, nx, ny) => Math.min(Math.max((x * nx - y * ny + z * Math.sqrt(Math.max(0, 1 - nx * nx - ny * ny))) / far * .85 + .2, 0), 1), onPlane: () => .7, tint: (light) => ambient.map((c, i) => c + color[i] * light) };
+    // Licht für die gemalte Paula: Lampe, Ofen und Portal je nach Entfernung. 
+    lightFor(position, camera) {
+      const from = (at, color, power, far) => { const direction = at.clone().sub(position).setY(at.y - 1.8); return { direction, color: color.map((c) => c * power / (1 + (direction.x ** 2 + direction.z ** 2) / far ** 2)) }; };
+      const flame = glow * (1 - lit * .45), ambient = mix([.4, .44, .6], [.66, .57, .54], lit);
+      return paintedLight(camera, ambient, [from(key.position, [.72, .56, .34], lit, 9), from(STOVE, [1.5, .62, .24], flame, 5.5), from(PORTAL, [.4, 1.2, 1], .12 + portal, 4.5), from(MOSSY, [.25, .8, .72], .5 * (1 - lit * .5), 7)]);
     },
     update(dt, time, calm) {
       klima.draussen.value = 0;

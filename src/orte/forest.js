@@ -11,6 +11,7 @@ import { createTufts, dirt, grass } from './valley.js';
 
 const SIZE = 150, CASTLE = [-31, -42], TREES = 95, SPACING = 5;
 export const CAVE = new THREE.Vector3(0, 0, 4.6);
+const CAVE_LIGHT = new THREE.Vector3(0, 1.4, 4.4), CROWN = new THREE.Vector3(0, 13, 0), WOODS = new THREE.Vector3(-26, 7, -14);
 const smooth = (a, b, v) => { const t = Math.min(Math.max((v - a) / (b - a), 0), 1); return t * t * (3 - 2 * t); };
 const brookX = (z) => 12 + 2.4 * Math.sin(z * .16);
 
@@ -92,7 +93,7 @@ function createPaulasTree() {
   mouth.castShadow = false;
   lamp.position.set(0, 1.6, 6);
   object.add(mouth, beam, lamp);
-  return { object, update: tree.update, setLight(value) { const breath = 1 + .1 * Math.sin(klima.zeit.value * 1.9) + .05 * Math.sin(klima.zeit.value * 7.3); light.value = value * breath; lamp.intensity = value * 70 * breath; } };
+  return { object, update: tree.update, get shine() { return light.value; }, setLight(value) { const breath = 1 + .1 * Math.sin(klima.zeit.value * 1.9) + .05 * Math.sin(klima.zeit.value * 7.3); light.value = value * breath; lamp.intensity = value * 70 * breath; } };
 }
 
 function createCastle() {
@@ -136,7 +137,11 @@ export function createForest(settings) {
   return {
     scene,
     groundAt: forestHeight,
-    lightFor: (position, camera) => weather.lightFor(position, camera, [.3, .26, .21]),
+    lightFor: (position, camera) => weather.lightFor(position, camera, [
+      { position: CAVE_LIGHT, color: [1, .66, .3], strength: 1.5 * old.shine, reach: 7 },
+      { position: CROWN, color: [1, .5, .78], strength: .9 * evening.leuchten * weather.mood.lamps, reach: 14 },
+      { position: WOODS, color: [.3, .85, .9], strength: .6 * weather.mood.lamps, reach: 40 }, // der leuchtende Wald hinter ihr
+    ]),
     // stunde: Uhrzeit am Abend, leuchten: wie hell Paulas Baum ist, wasser: wie voll der Bach ist, licht: Schein unter der Wurzel.
     show({ stunde, leuchten, wasser, licht }) {
       evening.stunde = stunde;

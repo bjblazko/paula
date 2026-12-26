@@ -302,7 +302,7 @@ export async function createBridgeGame({ pipeline, stage, settings, params, work
     filmCamera.position.set(.5, 6.4, 17.5);
     filmCamera.lookAt(.4, 2.5, -1);
     filmCamera.updateMatrixWorld();
-    cast.showPaula(shopState, filmCamera, mood('stehen', 'froehlich'), gaze.atPointer(paula.sprite, filmCamera), workshop.lightFor(shopState.position), settings.sparsam);
+    cast.showPaula(shopState, filmCamera, mood('stehen', 'froehlich'), gaze.atPointer(paula.sprite, filmCamera), workshop.lightFor(shopState.position, filmCamera), settings.sparsam);
     pipeline.render(workshop.scene, filmCamera);
     blueprint.clear();
   }
