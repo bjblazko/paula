@@ -25,9 +25,19 @@ function melodyOf({ beats }, chord, cycle, bar, rnd) {
   });
 }
 
+// Im Lied steht jede Note fest. Spieluhr und Flöte wechseln sich ab, ab der zweiten Runde spielen sie zusammen.
+function addSong({ song, beats }, bar, cycle, add) {
+  const both = cycle > 1, lead = cycle % 2 ? 'floete' : 'spieluhr';
+  for (const [at, length, step] of song[cycle % song.length].line) {
+    if (Math.floor(at / beats) !== bar) continue;
+    if (both || lead === 'spieluhr') add('spieluhr', step + 14, at - bar * beats, length, .62);
+    if (both || lead === 'floete') add('floete', step + 7, at - bar * beats, length, both ? .4 : .6);
+  }
+}
+
 // lage: nacht, regen, spannung (die Brücke ächzt), bauen (wenig Noten), alles von 0 bis 1.
 export function composeBar(name, bar, cycle, lage, rnd) {
-  const theme = THEMES[name], { nacht = 0, regen = 0, spannung = 0, bauen = 0 } = lage, scale = scaleOf(name, lage), chord = theme.chords[bar], steps = chordSteps(chord), notes = [], { beats } = theme;
+  const theme = THEMES[name], { nacht = 0, regen = 0, spannung = 0, bauen = 0 } = lage, scale = scaleOf(name, lage), chord = (theme.song?.[cycle % theme.song.length] ?? theme).chords[bar], steps = chordSteps(chord), notes = [], { beats } = theme;
   const add = (voice, step, at, length, loud) => notes.push({ voice, pitch: degree(theme.root, scale, step), at, length, loud: loud * (.9 + rnd() * .2) });
   const tense = spannung > TENSE;
   for (const step of steps.slice(0, 3)) add('flaeche', step, 0, beats, .5 + .2 * spannung);
@@ -38,11 +48,12 @@ export function composeBar(name, bar, cycle, lage, rnd) {
     for (let i = 0; i < beats * 2; i++) add('zupfe', i % 4 === 3 ? chord - 6 : chord - 7, i / 2, .5, .35 + .35 * spannung * (i / beats / 2));
     return notes;
   }
-  const thin = .12 + .3 * bauen + .25 * nacht;
+  const thin = theme.song ? 0 : .12 + .3 * bauen + .25 * nacht;
   theme.arp.forEach((index, i) => { if (index !== null && (i === 0 || rnd() > thin)) add('zupfe', steps[index], i / 2, .5, i ? .4 : .55); });
   if (regen > .3) for (let i = 0; i < 2; i++) add('spieluhr', 14 + steps[rnd() * 3 | 0], Math.floor(rnd() * beats * 4) / 4, .25, .16); // Tropfen
   if (theme.rushing) for (let i = 0; i < beats * 4; i++) add('spieluhr', 7 + steps[i % 5], i / 4, .25, .14 + .02 * bar);
   if (theme.tick) for (let i = 0; i < beats; i++) add('tick', i % 2 ? 0 : 4, i, .1, i % 2 ? .22 : .32);
+  if (theme.song) { addSong(theme, bar, cycle, add); return notes; }
   const voice = theme.melody[nacht > .5 ? 1 : 0], lift = (voice === 'spieluhr' && nacht < .5) || cycle % 4 === 2 ? 14 : 7;
   for (const { at, length, step } of melodyOf(theme, chord, cycle, bar, rnd)) add(voice, step + lift, at, length, .62 - .15 * bauen);
   return notes;

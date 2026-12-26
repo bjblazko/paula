@@ -57,6 +57,7 @@ async function start() {
   const story = createStory({ stage, canvas: $('film'), status: $('erzaehlt'), pipeline, game, settings, places: { wald: createForest(settings), werkstatt: workshop }, onChange: () => showBars() });
   const listen = createEar({ story, game, workshop });
   unlockSound();
+  let awake = navigator.userActivation?.hasBeenActive ?? false;
   let route = readRoute(), figures = null, figureEnd = null, grid = { w: GRID.w, h: GRID.h };
   const number = (key) => (params.has(key) ? { [key]: +params.get(key) } : {});
   const lookAround = createLookAround($('world'), () => route.area === 'landschaft' && game.ort === 'tal', { ...number('turn'), ...number('tilt'), ...number('distance') });
@@ -131,7 +132,9 @@ async function start() {
     tempo.restart();
     $('spielleiste').hidden = $('hauptleiste').hidden = $('note').hidden = !playing || story.active;
     $('erzaehlt').hidden = !telling;
-    $('titelleiste').hidden = !telling || story.step !== 'titel';
+    const title = telling && story.step === 'titel';
+    $('weckleiste').hidden = !title || awake;
+    $('titelleiste').hidden = !title || !awake;
     $('filmleiste').hidden = !telling || !story.isFilm;
     menu.refresh();
     fitGrid();
@@ -141,6 +144,14 @@ async function start() {
     stage.classList.toggle('telling', telling);
     game.setActive(playing && !story.active && !menu.open);
   }
+  // Vor dem ersten Tippen darf ein Browser nichts abspielen. Darum steht am Anfang nur ein Startknopf, danach beginnt das Titellied.
+  function wake(event) {
+    if (awake) return;
+    awake = true;
+    if (event.type === 'keydown' && story.step === 'titel') { event.preventDefault(); event.stopPropagation(); } // diese Taste weckt nur
+    showBars();
+  }
+  for (const type of ['click', 'keydown']) addEventListener(type, wake, { capture: true });
   $('begin').addEventListener('click', () => story.play());
   $('valley').addEventListener('click', () => story.leave());
   $('skip').addEventListener('click', () => story.skip());

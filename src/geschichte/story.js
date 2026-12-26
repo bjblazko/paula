@@ -182,7 +182,7 @@ export function createStory({ stage, canvas, status, pipeline, game, places, set
     // Für Musik und Geräusche, siehe klang/lage.js.
     get hearing() {
       const { ort, paula: actor, id } = step(), forest = ort === 'wald';
-      return { ort, film: true, bach: forest ? .45 * brook : ort === 'tal' ? .5 : 0, person: actor && !actor.fall && id !== 'rutsch' ? { x: walk.position.x, z: walk.position.z, boden: forest ? 'gras' : 'stein' } : null };
+      return { ort, thema: id === 'titel' ? 'titel' : ort, film: true, bach: forest ? .45 * brook : ort === 'tal' ? .5 : 0, person: actor && !actor.fall && id !== 'rutsch' ? { x: walk.position.x, z: walk.position.z, boden: forest ? 'gras' : 'stein' } : null };
     },
     get voiceOn() { return voice.on; },
     set voiceOn(on) { voice.on = on; onChange(); },

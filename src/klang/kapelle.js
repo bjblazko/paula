@@ -16,7 +16,7 @@ export function createBand(instruments, rnd = Math.random) {
     update(now, lage) {
       const { thema, film } = lage;
       if (!thema) return;
-      if (!theme) begin(thema, now + BREATH);
+      if (!theme) begin(thema, now + (THEMES[thema].song ? .15 : BREATH));
       if (resting) {
         if (now < resting && thema === theme && !film) return;
         begin(thema, now + .2, 1 + (cycle % 3));

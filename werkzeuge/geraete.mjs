@@ -39,7 +39,7 @@ async function check(name) {
     await send('Page.navigate', { url: `${PAGE}?pruefung` });
     await until('Start', 'document.body?.dataset.ready==="true"', 60);
     const start = Date.now() - began;
-    await pause(1500); await layout('Titel'); await picture('1-titel');
+    await pause(1500); await layout('Start'); await tap('#wecken'); await until('Titellied', `paula.sound.desk?.ctx.state==='running'&&paula.sound.desk.band.theme==='titel'`, 5); await layout('Titel'); await picture('1-titel');
     await tap('#menue-auf'); await layout('Menü'); await picture('2-menue');
     await tap('[data-seite=einstellungen]'); await layout('Einstellungen'); await picture('3-einstellungen');
     await tap('#menue-zurueck'); await tap('#seite-haupt [data-schliessen]');

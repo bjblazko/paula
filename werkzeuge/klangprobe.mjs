@@ -9,6 +9,7 @@ const [folder = join(tmpdir(), 'paula-klang'), ...wanted] = process.argv.slice(2
 const OUT = { draussen: 1, wind: .3 }, IN = { draussen: 0, feuer: .8 };
 // Je Probe: [ab Sekunde, Lage, Geräusch oder Kommentar]
 const PROBEN = {
+  titel: [[0, { ...OUT, thema: 'titel', wald: 1, nacht: .6, bach: .4, film: true }]],
   wald: [[0, { ...OUT, thema: 'wald', wald: 1, nacht: .8, bach: .4, film: true }]],
   werkstatt: [[0, { ...IN, thema: 'werkstatt', nacht: 1 }], [10, { ...IN, thema: 'werkstatt', nacht: 0, drehen: .15 }, 'klick'], [18, null, 'zahnrad'], [22, null, 'hebel'], [23, { ...IN, thema: 'zeit', kraft: 1, drehen: 1.15 }, 'sprung']],
   tal: [[0, { ...OUT, thema: 'tal', bach: .6, bauen: 1 }, 'balken'], [12, { ...OUT, thema: 'tal', bach: .8, spannung: .8 }, 'knarren'], [20, { ...OUT, thema: 'tal', bach: .8 }, 'knacks'], [21, null, 'platsch'], [24, null, 'schritt']],
@@ -49,7 +50,7 @@ try {
   await send('Page.navigate', { url: `${PAGE}?ort=werkstatt` });
   await new Promise((done) => setTimeout(done, 3000));
   for (const name of wanted.length ? wanted : Object.keys(PROBEN)) {
-    const { result, exceptionDetails } = await send('Runtime.evaluate', { expression: `(${render})(${JSON.stringify(PROBEN[name])}, 30, ${RATE}, ${name === 'nur_geraeusche' ? 0 : 1})`, awaitPromise: true, returnByValue: true });
+    const { result, exceptionDetails } = await send('Runtime.evaluate', { expression: `(${render})(${JSON.stringify(PROBEN[name])}, ${name === 'titel' ? 45 : 30}, ${RATE}, ${name === 'nur_geraeusche' ? 0 : 1})`, awaitPromise: true, returnByValue: true });
     if (exceptionDetails) { failed = true; console.log(`✖ ${name}: ${exceptionDetails.exception?.description}`); continue; }
     const { peak, loud, pcm } = result.value, bad = peak > .98 || Math.max(...loud) > -10;
     failed ||= bad;
