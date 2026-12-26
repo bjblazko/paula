@@ -13,7 +13,7 @@ import { readSavegame, writeSavegame } from '../kern/savegame.js';
 import { EXAMPLE as TRACK_EXAMPLE } from '../kern/track.js';
 import { EXAMPLE, HALF_SPAN, LIMIT, PLAIN_DECK, WEIGHT } from '../kern/truss.js';
 import { BRIDGE_WIDTH } from '../orte/bridge.js';
-import { phrase, ton } from '../klang/klang.js';
+import { fanfare, phrase, ton } from '../klang/klang.js';
 import { streamX } from '../kern/terrain.js';
 import { createValley } from '../orte/valley.js';
 import { currentLanguage, setLanguage, text, translatePage } from './texts.js';
@@ -100,7 +100,8 @@ export async function createBridgeGame({ pipeline, stage, settings, params, work
   }
 
   function setPhase(phase) {
-    if (phase !== game.phase && (phase === 'platsch' || phase === 'geschafft')) phrase(phase === 'platsch' ? 'platsch' : 'angekommen');
+    if (phase !== game.phase && phase === 'platsch') phrase('platsch');
+    if (phase !== game.phase && phase === 'geschafft' && !onTrack()) fanfare('tusch', 'tal');
     game.phase = phase;
     refresh();
   }

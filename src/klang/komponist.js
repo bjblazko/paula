@@ -72,8 +72,31 @@ export function composeEnd(name, lage) {
 
 // Kleine Kommentare zum Geschehen, in der Tonart, die gerade klingt. Zeiten in Schlägen.
 const PHRASES = {
-  angekommen: [['zupfe', 0, 0], ['zupfe', 2, .25], ['zupfe', 4, .5], ['spieluhr', 7, .75], ['spieluhr', 9, 1], ['spieluhr', 11, 1.25], ['spieluhr', 14, 1.75], ['flaeche', 7, .75, 3], ['flaeche', 11, .75, 3]],
   platsch: [['zupfe', 9, 0], ['zupfe', 7, .25], ['zupfe', 5, .5], ['zupfe', 2, .75], ['zupfe', 0, 1.25], ['zupfe', -7, 1.5]],
   geloest: [['spieluhr', 7, 0], ['spieluhr', 11, .25], ['spieluhr', 14, .5]],
 };
 export const composePhrase = (what, name, lage) => PHRASES[what].map(([voice, step, at, length = 1]) => ({ voice, at, length, pitch: degree(THEMES[name].root, scaleOf(name, lage), step), loud: .6 }));
+
+// Große Momente: Das laufende Stück hält inne und diese Takte übernehmen. notes: [Stimme, Stufe, Beginn, Länge, Lautstärke], total in Schlägen.
+const chord = (voice, steps, at, length, loud) => steps.map((step) => [voice, step, at, length, loud]), run = (voice, from, count, at, gap, loud) => Array.from({ length: count }, (_, i) => [voice, from + i, at + i * gap, .5, loud * (.6 + .4 * i / count)]);
+export const FANFARES = {
+  // Ta-ta-ta-taaa! Etwas ist gelungen.
+  tusch: { tempo: 116, total: 6, notes: [
+    ...[0, 1 / 3, 2 / 3].flatMap((at) => chord('blech', [0, 4, 7], at, .25, .6)), ...chord('blech', [0, 4, 9], 1, .9, .8), ...chord('blech', [3, 5, 10], 2, .9, .8), ...chord('blech', [0, 4, 7, 11], 3, 2.4, .9),
+    ['pauke', -7, 0, .5, .6], ['pauke', -7, 1, .5, .8], ['pauke', -4, 2, .5, .7], ['pauke', -7, 3, 1, 1], ...[7, 9, 11, 14, 16, 18].map((step, i) => ['spieluhr', step, 3 + i * .25, 1, .6])] },
+  // Das Licht geht an, und da steht eine ganze Werkstatt.
+  staunen: { tempo: 104, total: 9, notes: [
+    ...run('zupfe', -7, 22, 0, .09, .8), ...chord('flaeche', [0, 4, 9], 0, 3.6, .9), ['pauke', -7, 2, 2, 1], ...chord('blech', [-7, 0, 4, 9], 2, 1.9, .7), ['floete', 9, 2, 1.5, .8], ['floete', 10, 3.5, .5, .7],
+    ['pauke', -4, 4, 2, .8], ...chord('blech', [-4, 3, 5, 10], 4, 1.9, .75), ...chord('flaeche', [3, 5, 7], 4, 2, .9), ['floete', 11, 4, 2, .85], ...run('zupfe', 3, 12, 5, .08, .6),
+    ['pauke', -7, 6, 2, 1], ...chord('blech', [-7, 0, 4, 11], 6, 2.2, .85), ...chord('flaeche', [0, 4, 7], 6, 2.5, 1), ['floete', 14, 6, 2.4, .8], ...[7, 11, 14, 16, 18, 21].map((step, i) => ['spieluhr', step, 6 + i * .2, 2, .6])] },
+  // Etwas leuchtet unter der Wurzel.
+  geheimnis: { tempo: 84, total: 4.5, notes: [...chord('flaeche', [0, 4, 8], 0, 3.6, .9), ['pauke', -7, 0, 1, .4], ...[0, 4, 8, 9, 11, 15].map((step, i) => ['zupfe', step, .3 + i * .3, 1, .6]), ['spieluhr', 15, 2.2, 2, .5], ['spieluhr', 18, 2.7, 2, .5], ['spieluhr', 16, 3.2, 2, .4]] },
+  // Pip ist wach.
+  froh: { tempo: 138, total: 4.5, notes: [...[[4, 0], [4, .5], [5, .75], [7, 1], [9, 1.5], [7, 2], [11, 2.5]].flatMap(([step, at]) => [['spieluhr', step + 7, at, .5, .7], ['zupfe', step, at, .5, .7]]), ...chord('blech', [0, 4, 9], 2.5, 1.2, .6), ['pauke', -7, 1, .5, .5], ['pauke', -7, 2.5, .5, .8]] },
+  // Ein weites Tal am Morgen.
+  ankunft: { tempo: 96, total: 6.5, notes: [...chord('flaeche', [0, 4, 7], 0, 3, .9), ['floete', 4, 0, 1, .7], ['floete', 7, 1, 1.5, .8], ['floete', 8, 2.5, .5, .7], ...chord('flaeche', [3, 5, 7], 3, 1.6, .9), ['floete', 10, 3, 1.4, .8], ...chord('blech', [-7, 0, 4, 7], 4.5, 1.8, .7), ['pauke', -7, 4.5, 2, .9], ['floete', 9, 4.5, 1.9, .8], ...run('zupfe', 0, 14, 4.5, .08, .6)] },
+};
+export function composeFanfare(what, name, lage) {
+  const { tempo, total, notes } = FANFARES[what], { root } = THEMES[name], scale = scaleOf(name, lage);
+  return { tempo, total, notes: notes.map(([voice, step, at, length, loud]) => ({ voice, at, length, loud, pitch: degree(root, scale, step) })) };
+}

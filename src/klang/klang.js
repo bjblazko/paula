@@ -28,7 +28,10 @@ export function createDesk(ctx, rnd = Math.random) {
   warmth.connect(bus.musik);
   send.gain.value = .3;
   warmth.connect(send).connect(room).connect(bus.musik);
-  const effect = createEffects(ctx, bus.effekte, noises, rnd), ambience = createAmbience(ctx, bus.geraeusche, createEffects(ctx, bus.geraeusche, noises, rnd), noises, rnd), band = createBand(createInstruments(ctx, warmth), rnd);
+  const effect = createEffects(ctx, bus.effekte, noises, rnd), ambience = createAmbience(ctx, bus.geraeusche, createEffects(ctx, bus.geraeusche, noises, rnd), noises, rnd), bed = ctx.createGain();
+  bed.connect(warmth);
+  const hush = (from, to) => { bed.gain.cancelScheduledValues(0); if (from === null) { bed.gain.value = 1; return; } bed.gain.setTargetAtTime(0, from, .05); bed.gain.setValueAtTime(1, to); };
+  const band = createBand(createInstruments(ctx, bed), rnd, createInstruments(ctx, warmth), hush);
   return {
     ctx, bus, band, effect,
     update(now, lage, { musik, geraeusche, speaking = false, paused = false }) {
@@ -71,6 +74,8 @@ const ready = (wish) => desk?.ctx.state === 'running' && LEVELS[wishes[wish]] > 
 export function ton(name, options) { if (ready('geraeusche')) desk.effect(name, options); }
 // Ein kurzer Kommentar der Musik aus komponist.js.
 export function phrase(name) { if (ready('musik')) desk.band.phrase(name, desk.ctx.currentTime, now); }
+// Ein großer Moment (FANFARES in komponist.js) im Thema eines Ortes. Liefert seine Dauer in Sekunden, 0 ohne Musik.
+export const fanfare = (what, thema) => (ready('musik') ? desk.band.fanfare(what, desk.ctx.currentTime, { ...now, thema }) : 0);
 // Spielt eine gesprochene Zeile, solange tritt der Rest zurück. Liefert die Funktion zum Anhalten.
 export function say(clip) {
   if (!output()) return null;

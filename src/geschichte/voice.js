@@ -22,6 +22,8 @@ export function createVoice(ids) {
     set on(value) { on = value; if (!on) stop(); try { localStorage.setItem(STORE, on ? 'an' : 'aus'); } catch { /* privater Modus: gilt bis zum Neuladen */ } },
     // Muss aus einem Klick heraus beginnen, sonst bleibt der Ton stumm.
     prepare() { const out = output(); return out ? loading ??= load(out) : Promise.resolve(); },
+    // So lang wird die Zeile, 0 ohne Stimme.
+    lengthOf: (id, language) => (on && language === 'de' && clips.get(id)?.duration) || 0,
     // Liefert die Länge in Sekunden, oder 0, wenn nichts zu hören ist.
     speak(id, language) {
       stop();

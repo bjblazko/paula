@@ -1,12 +1,13 @@
 // Der Dirigent, nach dem Vorbild von iMUSE: Er lässt den laufenden Takt zu Ende spielen und wechselt dann erst Ort, Tonart und Besetzung.
-import { composeBar, composeBridge, composeEnd, composePhrase, tempoOf } from './komponist.js';
+import { composeBar, composeBridge, composeEnd, composeFanfare, composePhrase, tempoOf } from './komponist.js';
 import { BARS, THEMES } from './themen.js';
 
-const AHEAD = .5, PLAY = 130, REST = [45, 75], BREATH = 1.2; // Sekunden: Vorlauf, so lange Musik, so lange Pause, Luft holen am Anfang
+const AHEAD = .5, PLAY = 130, REST = [45, 75], BREATH = 1.2, BEFORE = .22; // Sekunden: Vorlauf, so lange Musik, so lange Pause, Luft holen am Anfang und vor einem großen Moment
 
-export function createBand(instruments, rnd = Math.random) {
+// solo spielt die großen Momente, hush(von, bis) lässt so lange alles andere schweigen, hush(null) hebt das auf.
+export function createBand(instruments, rnd = Math.random, solo = instruments, hush = () => {}) {
   let theme = null, bar = 0, cycle = 0, next = 0, resting = 0, playedSince = 0, beat = .7;
-  const perform = (notes, at) => { for (const note of notes) instruments[note.voice]({ ...note, at: at + note.at * beat + rnd() * .008, length: note.length * beat }); };
+  const perform = (notes, at, players = instruments) => { for (const note of notes) players[note.voice]({ ...note, at: at + note.at * beat + rnd() * .008, length: note.length * beat }); };
   function begin(wanted, at, from = 0) { theme = wanted; bar = 0; cycle = from; next = at; playedSince = at; resting = 0; }
 
   return {
@@ -22,7 +23,7 @@ export function createBand(instruments, rnd = Math.random) {
         begin(thema, now + .2, 1 + (cycle % 3));
       }
       // Der Zeitsprung wartet nicht auf den nächsten Takt, nur auf den nächsten Schlag.
-      if (thema !== theme && THEMES[thema].rushing) begin(thema, next > now ? next - Math.floor((next - now - .02) / beat) * beat : now + .05);
+      if (thema !== theme && THEMES[thema].rushing) { hush(null); begin(thema, next > now ? next - Math.floor((next - now - .02) / beat) * beat : now + .05); }
       if (next < now) next = now + .05; // nach einem Aussetzer nicht aufholen
       if (now < next - AHEAD) return;
       const at = next;
@@ -43,6 +44,17 @@ export function createBand(instruments, rnd = Math.random) {
       perform(composeBar(theme, bar, cycle, lage, rnd), at);
       next = at + beats * beat;
       if (++bar === BARS) { bar = 0; cycle++; }
+    },
+    // Ein großer Moment. Danach beginnt das Thema des Ortes von vorn. Liefert, nach wie vielen Sekunden er ausklingt.
+    fanfare(what, now, lage) {
+      const { tempo, total, notes } = composeFanfare(what, lage.thema, lage), at = now + BEFORE, before = beat;
+      beat = 60 / tempo;
+      const end = at + total * beat;
+      perform(notes, at, solo);
+      beat = before;
+      hush(now, end - .1);
+      begin(lage.thema, end);
+      return end - now;
     },
     // Kommentar zum Geschehen, auf der nächsten halben Zählzeit.
     phrase(what, now, lage) {

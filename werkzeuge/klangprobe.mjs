@@ -12,6 +12,7 @@ const PROBEN = {
   titel: [[0, { ...OUT, thema: 'titel', wald: 1, nacht: .6, bach: .4, film: true }]],
   wald: [[0, { ...OUT, thema: 'wald', wald: 1, nacht: .8, bach: .4, film: true }]],
   werkstatt: [[0, { ...IN, thema: 'werkstatt', nacht: 1 }], [10, { ...IN, thema: 'werkstatt', nacht: 0, drehen: .15 }, 'klick'], [18, null, 'zahnrad'], [22, null, 'hebel'], [23, { ...IN, thema: 'zeit', kraft: 1, drehen: 1.15 }, 'sprung']],
+  momente: [[0, { ...IN, thema: 'werkstatt', nacht: 0, film: true }], [5, null, '!staunen'], [13, null, '!tusch'], [19, null, '!froh'], [24, { ...OUT, thema: 'tal' }, '!ankunft']],
   tal: [[0, { ...OUT, thema: 'tal', bach: .6, bauen: 1 }, 'balken'], [12, { ...OUT, thema: 'tal', bach: .8, spannung: .8 }, 'knarren'], [20, { ...OUT, thema: 'tal', bach: .8 }, 'knacks'], [21, null, 'platsch'], [24, null, 'schritt']],
   gewitter: [[0, { ...OUT, thema: 'tal', wind: 1, regen: 1, bach: .5 }], [8, null, 'donner'], [18, null, 'donner']],
   nur_geraeusche: [[0, { ...OUT, wind: .3, bach: .5 }]],
@@ -20,7 +21,7 @@ const render = async (plan, seconds, rate, music) => {
   const { createDesk } = await import(new URL('src/klang/klang.js', document.baseURI)), ctx = new OfflineAudioContext(2, seconds * rate, rate), desk = createDesk(ctx), queue = [...plan];
   let lage = plan[0][1];
   const tick = (t) => {
-    while (queue.length && queue[0][0] <= t) { const [, next, name] = queue.shift(); lage = next ?? lage; if (name) desk.effect(name, { nah: .8 }); }
+    while (queue.length && queue[0][0] <= t) { const [, next, name] = queue.shift(); lage = next ?? lage; if (name?.startsWith('!')) desk.band.fanfare(name.slice(1), t, lage); else if (name) desk.effect(name, { nah: .8 }); }
     desk.update(t, lage, { musik: music, geraeusche: 1 });
   };
   for (let t = 0; t < seconds; t += .1) ctx.suspend(t).then(() => { tick(ctx.currentTime); ctx.resume(); });

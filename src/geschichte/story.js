@@ -1,7 +1,7 @@
 // Erzählt den Anfang des Spiels nach dem Drehbuch in script.js: führt Kamera, Paula, Stimme und die kleinen Aufgaben.
 import * as THREE from 'three/webgpu';
 import { filmCamera } from '../technik/cameras.js';
-import { phrase, ton } from '../klang/klang.js';
+import { fanfare, phrase, ton } from '../klang/klang.js';
 import { turnTowards } from '../bewegung/journey.js';
 import { gait } from '../spiel/cast.js';
 import { currentLanguage, text } from '../spiel/texts.js';
@@ -11,7 +11,7 @@ import { LINES, STEPS } from './script.js';
 import { createVoice } from './voice.js';
 
 export const SMALL = 800; // schmalere Bilder: Texte stehen darunter statt darin
-const FADE = .7, AFTER_LINE = 1.3, READING = 17, NEAR = .13, MARK_AFTER = 3, SPEED = 3.4, DAWN = 6.7, CALM = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const FADE = .7, AFTER_LINE = 1.3, READING = 17, NEAR = .13, MARK_AFTER = 3, SPEED = 3.4, DAWN = 6.7, CLEAR = .85, CALM = matchMedia('(prefers-reduced-motion: reduce)').matches;
 // Was man in der Hand hält, liegt vor allem anderen: näher an der Kamera und im selben Maß kleiner, im Bild also gleich groß.
 const IN_HAND = .5;
 const vector = (p) => new THREE.Vector3(...p), ease = (t) => t * t * (3 - 2 * t), at = (value, t) => (Array.isArray(value) ? value[0] + (value[1] - value[0]) * t : value);
@@ -21,7 +21,7 @@ export function createStory({ stage, canvas, status, pipeline, game, places, set
   const captions = createCaptions(canvas), voice = createVoice(LINES), { wald, werkstatt } = places, { paula } = game;
   const pointer = new THREE.Vector2(), ray = new THREE.Raycaster(), plane = new THREE.Plane(), hit = new THREE.Vector3(), look = new THREE.Vector3();
   const walk = { position: new THREE.Vector3(), yaw: 0, goal: null };
-  let index = -1, time = 0, length = 0, drag = null, idle = 0, spoken = '', brook = 1;
+  let index = -1, time = 0, length = 0, drag = null, idle = 0, spoken = '', brook = 1, delay = 0, waiting = null;
   const step = () => STEPS[index], active = () => index >= 0;
   const targets = { hoehle: () => CAVE.clone().setY(1.6), lampe: () => werkstatt.lamp, pip: () => werkstatt.hub, zapfen: () => werkstatt.slot, hebel: () => werkstatt.lever };
 
@@ -34,7 +34,7 @@ export function createStory({ stage, canvas, status, pipeline, game, places, set
     walk.goal = null;
     const now = step();
     if (!now) return leave();
-    const { ort, lage, paula: actor, satz, dauer, ton: sound } = now;
+    const { ort, lage, paula: actor, satz, dauer, ton: sound, tusch } = now;
     if (ort !== 'tal' && before !== ort) places[ort].scene.add(paula.sprite);
     if (ort === 'tal') { game.takePaula(); if (settings.zeitlauf) settings.stunde = DAWN; }
     if (ort === 'werkstatt') werkstatt.set({ ...lage, sofort: before !== ort });
@@ -44,13 +44,17 @@ export function createStory({ stage, canvas, status, pipeline, game, places, set
     paula.sprite.visible = ort === 'tal' || Boolean(actor);
     voice.stop();
     if (sound) ton(sound);
-    const said = satz ? voice.speak(satz, currentLanguage()) : 0;
-    length = Math.max(dauer ?? 0, satz ? said + AFTER_LINE : 0, satz && !said ? text(`satz_${satz}`).length / READING + AFTER_LINE + 1 : 0);
+    // Nach einem großen Moment der Musik wartet der Satz, bis er ausklingt.
+    delay = (tusch ? fanfare(tusch, ort) : 0) * CLEAR;
+    const said = satz ? voice.lengthOf(satz, currentLanguage()) : 0;
+    waiting = said ? satz : null;
+    length = delay * (satz ? 1 : 0) + Math.max(dauer ?? 0, satz ? said + AFTER_LINE : 0, satz && !said ? text(`satz_${satz}`).length / READING + AFTER_LINE + 1 : 0);
     onChange();
   }
   function leave() {
     if (drag) putBack();
     index = -1;
+    waiting = null;
     voice.stop();
     paula.sprite.visible = true;
     game.takePaula();
@@ -79,7 +83,7 @@ export function createStory({ stage, canvas, status, pipeline, game, places, set
     const { aufgabe } = step();
     if (aufgabe.art === 'gehen') { walk.goal = CAVE.clone().setZ(5.6); return; }
     if (aufgabe.ton) ton(aufgabe.ton);
-    phrase('geloest');
+    if (!STEPS[index + 1]?.tusch) phrase('geloest');
     next();
   }
 
@@ -168,7 +172,7 @@ export function createStory({ stage, canvas, status, pipeline, game, places, set
     const goal = aufgabe && onScreen(targets[aufgabe.ziel]()), start = aufgabe?.ding && onScreen(werkstatt[aufgabe.ding].position);
     const fade = auf && time < FADE ? { color: auf, amount: 1 - time / FADE } : ab && left < FADE ? { color: ab, amount: 1 - left / FADE } : null;
     captions.draw({
-      title: titel && [text('titel'), text('untertitel')], text: satz && text(`satz_${satz}`), seconds: time, task: aufgabe && text(`aufgabe_${step().id}`), fade,
+      title: titel && [text('titel'), text('untertitel')], text: satz && time >= delay ? text(`satz_${satz}`) : null, seconds: time - delay, task: aufgabe && text(`aufgabe_${step().id}`), fade,
       marks: marked ? [start, goal].filter(Boolean).map((place) => ({ place, radius })) : drag && !isNear(targets[aufgabe.ziel](), .17) ? [{ place: goal, radius }] : [], path: marked && start ? [start, goal] : null, small,
     });
     if (captions.text !== spoken) status.textContent = spoken = captions.text;
@@ -199,6 +203,7 @@ export function createStory({ stage, canvas, status, pipeline, game, places, set
     draw(dt, seconds) {
       time += dt;
       idle += dt;
+      if (waiting && time >= delay) { voice.speak(waiting, currentLanguage()); waiting = null; }
       const { warten, aufgabe, kamera, dauer } = step(), t = warten ? .5 + .5 * Math.sin(time / dauer * Math.PI * 2) : aufgabe ? 0 : Math.min(time / length, 1);
       moveCamera(kamera, t);
       drawFrame(dt, seconds, t);

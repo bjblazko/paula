@@ -1,4 +1,4 @@
-// Die Instrumente: Spieluhr, gezupfte Saite, Flöte, Fläche, Bass und Ticken. Alles wird im Browser berechnet.
+// Die Instrumente: Spieluhr, gezupfte Saite, Flöte, Fläche, Bass, Ticken, dazu Blech und Pauke für die großen Momente. Alles wird im Browser berechnet.
 const hertz = (pitch) => 440 * 2 ** ((pitch - 69) / 12);
 
 export function createInstruments(ctx, out) {
@@ -68,6 +68,25 @@ export function createInstruments(ctx, out) {
       node.gain.setTargetAtTime(0, at + length, .4);
       filter.connect(node).connect(out);
       for (const detune of [-7, 6]) wave('sawtooth', hertz(pitch), at, until, filter, detune);
+    },
+    // Weiches Blech: Mit dem Anblasen öffnet sich der Klang.
+    blech({ at, length, pitch, loud }) {
+      const f = hertz(pitch), filter = ctx.createBiquadFilter(), node = ctx.createGain(), until = at + length + .8;
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(f * 1.2, at);
+      filter.frequency.linearRampToValueAtTime(Math.min(f * 6, 6000), at + .09);
+      filter.frequency.setTargetAtTime(f * 2.5, at + .12, .5);
+      node.gain.setValueAtTime(0, at);
+      node.gain.linearRampToValueAtTime(loud * .1, at + .04);
+      node.gain.setTargetAtTime(0, at + length, .14);
+      filter.connect(node).connect(out);
+      for (const detune of [-5, 5]) wave('sawtooth', f, at, until, filter, detune);
+    },
+    pauke({ at, pitch, loud }) {
+      const node = envelope(at, loud * .5, .004, 1.1), tone = wave('sine', hertz(pitch) * 1.25, at, at + 1.15, node);
+      tone.frequency.setValueAtTime(hertz(pitch) * 1.25, at);
+      tone.frequency.exponentialRampToValueAtTime(hertz(pitch), at + .07);
+      wave('triangle', hertz(pitch) * 1.5, at, at + .3, envelope(at, loud * .15, .003, .25));
     },
     bass({ at, length, pitch, loud }) { wave('triangle', hertz(pitch), at, at + length + .5, envelope(at, loud * .3, .015, length + .4)); },
     tick({ at, pitch, loud }) { wave('sine', hertz(pitch + 36), at, at + .07, envelope(at, loud * .13, .001, .05)); },
